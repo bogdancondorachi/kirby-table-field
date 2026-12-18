@@ -33,7 +33,12 @@
         </thead>
 
         <tbody>
-          <tr v-for="(row, rowIndex) in rows" :key="rowIndex">
+          <tr v-if="rows.length === 0">
+            <td :colspan="columns.length" class="k-table-empty">
+              {{ tableField.empty ?? $t('field.table.empty.rows') }}
+            </td>
+          </tr>
+          <tr v-for="(row, rowIndex) in rows" v-else :key="rowIndex">
             <td
               v-for="(column, columnIndex) in row"
               :key="rowIndex + '-' + columnIndex"
@@ -68,10 +73,11 @@ export default {
 
       return Array.isArray(table) && table.length > 0
         ? table
-        : Array.from(
-            { length: this.hasHeaders ? 2 : 1 },
-            () => Array.from({ length: this.tableField.minColumns || 2 }).fill(""),
-          );
+        : this.hasHeaders
+          ? [
+              Array.from({ length: this.tableField.minColumns || 2 }).fill(""),
+            ]
+          : [];
     },
     columns() {
       const firstRow = this.table[0] ?? [];
@@ -83,7 +89,9 @@ export default {
           }).fill("");
     },
     rows() {
-      return this.hasHeaders ? this.table.slice(1) : this.table;
+      return this.hasHeaders
+        ? this.table.slice(1)
+        : this.table;
     },
     tableField() {
       return this.field("table");

@@ -201,16 +201,27 @@ export default {
     },
     value: [String, Array],
   },
+  data() {
+    return {
+      emptyColumnCount: this.minColumns,
+    };
+  },
   computed: {
     columns() {
-      return this.hasHeaders
-        ? this.table[0]
-        : this.table[0].length > 0
-          ? Array.from({ length: this.table[0].length }).fill("")
-          : Array.from({ length: this.minColumns }).fill("");
+      const firstRow = this.table[0];
+
+      if (this.hasHeaders) {
+        return firstRow ?? Array.from({ length: this.minColumns }).fill("");
+      }
+
+      return Array.from({
+        length: firstRow?.length || this.emptyColumnCount,
+      }).fill("");
     },
     rows() {
-      return this.hasHeaders ? this.table.slice(1) : this.table;
+      return this.hasHeaders
+        ? this.table.slice(1)
+        : this.table;
     },
     colspan() {
       let span = this.columns.length;
@@ -290,10 +301,16 @@ export default {
         return rows;
       };
 
-      let rows = typeof this.value === "string" ? parseRows(this.value) : this.value;
+      let rows = typeof this.value === "string"
+        ? parseRows(this.value)
+        : this.value;
 
       if (!Array.isArray(rows) || rows.length === 0) {
-        rows = Array.from({ length: this.hasHeaders ? 2 : 1 }, () => Array.from({ length: this.minColumns }).fill(""));
+        rows = this.hasHeaders
+          ? [
+              Array.from({ length: this.minColumns }).fill(""),
+            ]
+          : [];
       }
 
       rows.forEach((row) => {
@@ -381,7 +398,7 @@ export default {
         },
         "-",
         {
-          disabled: this.rows.length <= 1,
+          disabled: this.rows.length === 0,
           icon: "trash",
           text: this.$t("delete"),
           click: "remove",
@@ -443,7 +460,11 @@ export default {
     },
     add(type) {
       if (type === "column") {
-        this.table.forEach(column => column.push(""));
+        if (this.table.length === 0) {
+          this.emptyColumnCount++;
+        } else {
+          this.table.forEach(column => column.push(""));
+        }
       } else if (type === "row") {
         this.table.push(Array.from({ length: this.columns.length }).fill(""));
       }
@@ -451,11 +472,21 @@ export default {
       this.update();
     },
     insert(type, index, insert = "before") {
-      const currentIndex = (type === "column") ? index : (this.hasHeaders ? index + 1 : index);
-      const insertIndex = (insert === "before") ? currentIndex : currentIndex + 1;
+      const currentIndex = (type === "column")
+        ? index
+        : (this.hasHeaders
+            ? index + 1
+            : index);
+      const insertIndex = (insert === "before")
+        ? currentIndex
+        : currentIndex + 1;
 
       if (type === "column") {
-        this.table.forEach(row => row.splice(insertIndex, 0, ""));
+        if (this.table.length === 0) {
+          this.emptyColumnCount++;
+        } else {
+          this.table.forEach(row => row.splice(insertIndex, 0, ""));
+        }
       } else if (type === "row") {
         this.table.splice(insertIndex, 0, Array.from({ length: this.columns.length }).fill(""));
       }
@@ -463,7 +494,9 @@ export default {
       this.update();
     },
     clear(type, index) {
-      const currentIndex = this.hasHeaders ? index + 1 : index;
+      const currentIndex = this.hasHeaders
+        ? index + 1
+        : index;
 
       if (type === "column") {
         this.table.forEach(row => row.splice(index, 1, ""));
@@ -475,10 +508,16 @@ export default {
       this.update();
     },
     duplicateItem(type, index) {
-      const currentIndex = this.hasHeaders ? index + 1 : index;
+      const currentIndex = this.hasHeaders
+        ? index + 1
+        : index;
 
       if (type === "column") {
-        this.table.forEach(row => row.splice(index + 1, 0, row[index]));
+        if (this.table.length === 0) {
+          this.emptyColumnCount++;
+        } else {
+          this.table.forEach(row => row.splice(index + 1, 0, row[index]));
+        }
       } else if (type === "row") {
         this.table.splice(currentIndex, 0, [...this.table[currentIndex]]);
       }
@@ -489,18 +528,29 @@ export default {
       if (type === "column") {
         const message = this.$t("field.table.delete.confirm.column");
         this.showDialog(message, () => {
-          this.table.forEach(column => column.splice(index, 1));
+          if (this.table.length === 0) {
+            this.emptyColumnCount--;
+          } else {
+            this.table.forEach(column => column.splice(index, 1));
+          }
         });
       } else if (type === "row") {
         const message = this.$t("field.table.delete.confirm.row");
         this.showDialog(message, () => {
-          const currentIndex = this.hasHeaders ? index + 1 : index;
+          const currentIndex = this.hasHeaders
+            ? index + 1
+            : index;
           this.table.splice(currentIndex, 1);
         });
       } else if (type === "all") {
         const message = this.$t("field.table.delete.confirm.all");
         this.showDialog(message, () => {
-          const emptyTable = Array.from({ length: this.hasHeaders ? 2 : 1 }, () => Array.from({ length: this.minColumns }).fill(""));
+          const emptyTable = this.hasHeaders
+            ? [
+                Array.from({ length: this.minColumns }).fill(""),
+              ]
+            : [];
+          this.emptyColumnCount = this.minColumns;
           this.table.splice(0, this.table.length, ...emptyTable);
         });
       }
