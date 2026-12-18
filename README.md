@@ -1,7 +1,7 @@
 ![Kirby Table Field](./.github/preview.png)
 
 ![Version](https://img.shields.io/github/v/tag/bogdancondorachi/kirby-table-field?filter=v2.*&sort=semver&style=for-the-badge&label=Version&labelColor=3d444d&color=096BDE)
-![Dependency](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fbogdancondorachi%2Fkirby-table-field%2F2.x%2Fcomposer.json&query=%24.require-dev%5B%27getkirby%2Fcms%27%5D&style=for-the-badge&label=Kirby&labelColor=3d444d&color=F4E162)
+![Dependency](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fbogdancondorachi%2Fkirby-table-field%2F2.x%2Fcomposer.json&query=%24.require%5B%27getkirby%2Fcms%27%5D&style=for-the-badge&label=Kirby&labelColor=3d444d&color=F4E162)
 ![Dependency](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fbogdancondorachi%2Fkirby-table-field%2F2.x%2Fcomposer.json&query=%24.require.php&style=for-the-badge&label=PHP&labelColor=3d444d&color=7C72FF)
 ![Downloads](https://img.shields.io/packagist/dt/bogdancondorachi/kirby-table-field?style=for-the-badge&labelColor=3d444d&color=2DA44E)
 
@@ -14,8 +14,8 @@
 
 | Plugin | Kirby CMS | PHP       |
 | ------ | --------- | --------- |
-| 3.x    | 6         | 8.3 – 8.5 |
-| 2.x    | 4, 5      | 8.2 – 8.5 |
+| 3.x    | 6         | 8.3 – 8.6 |
+| 2.x    | 4, 5      | 8.2 – 8.6 |
 
 > [!IMPORTANT]
 > For Kirby 6, use plugin version `3.x`. For Kirby 4 and 5, use plugin version `2.x`.
@@ -25,7 +25,7 @@
 ### Composer
 
 ```bash
-composer require bogdancondorachi/kirby-table-field:^2.5
+composer require bogdancondorachi/kirby-table-field:^2
 ```
 
 ### Git Submodule
@@ -69,17 +69,17 @@ fields:
 ```php
 <?php
 $table = $page->table()->toTable();
-if (!empty($table['headers']) && !empty($table['rows'])): ?>
+if ($table->isNotEmpty()): ?>
   <table>
     <thead>
       <tr>
-        <?php foreach ($table['headers'] as $header): ?>
+        <?php foreach ($table->headers() as $header): ?>
           <th><?= $header ?></th>
         <?php endforeach ?>
       </tr>
     </thead>
     <tbody>
-      <?php foreach ($table['rows'] as $row): ?>
+      <?php foreach ($table->rows() as $row): ?>
         <tr>
           <?php foreach ($row as $cell): ?>
             <td><?= $cell ?></td>
@@ -120,17 +120,17 @@ To overwrite the default blueprint, place your custom file in `/site/blueprints/
 ```php
 <?php
 $table = $block->table()->toTable($block);
-if (!empty($table['headers']) && !empty($table['rows'])): ?>
+if ($table->isNotEmpty()): ?>
   <table>
     <thead>
       <tr>
-        <?php foreach ($table['headers'] as $header): ?>
+        <?php foreach ($table->headers() as $header): ?>
           <th><?= $header ?></th>
         <?php endforeach ?>
       </tr>
     </thead>
     <tbody>
-      <?php foreach ($table['rows'] as $row): ?>
+      <?php foreach ($table->rows() as $row): ?>
         <tr>
           <?php foreach ($row as $cell): ?>
             <td><?= $cell ?></td>
