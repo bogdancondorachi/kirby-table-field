@@ -14,8 +14,8 @@
 
 | Plugin | Kirby CMS | PHP       |
 | ------ | --------- | --------- |
-| 3.x    | 6         | 8.3 – 8.5 |
-| 2.x    | 4, 5      | 8.2 – 8.5 |
+| 3.x    | 6         | 8.3 – 8.6 |
+| 2.x    | 4, 5      | 8.2 – 8.6 |
 
 > [!IMPORTANT]
 > For Kirby 6, use plugin version `3.x`. For Kirby 4 and 5, use plugin version `2.x`.
@@ -66,20 +66,21 @@ fields:
 | translate  | `bool`          | `true`  | If `false`, the field will be disabled in non-default languages and cannot be translated. This is only relevant in multi-language setups.                                                                     |
 
 ### Use the field in your template:
+
 ```php
 <?php
 $table = $page->table()->toTable();
-if (!empty($table['headers']) && !empty($table['rows'])): ?>
+if ($table->isNotEmpty()): ?>
   <table>
     <thead>
       <tr>
-        <?php foreach ($table['headers'] as $header): ?>
+        <?php foreach ($table->headers() as $header): ?>
           <th><?= $header ?></th>
         <?php endforeach ?>
       </tr>
     </thead>
     <tbody>
-      <?php foreach ($table['rows'] as $row): ?>
+      <?php foreach ($table->rows() as $row): ?>
         <tr>
           <?php foreach ($row as $cell): ?>
             <td><?= $cell ?></td>
@@ -120,17 +121,17 @@ To overwrite the default blueprint, place your custom file in `/site/blueprints/
 ```php
 <?php
 $table = $block->table()->toTable($block);
-if (!empty($table['headers']) && !empty($table['rows'])): ?>
+if ($table->isNotEmpty()): ?>
   <table>
     <thead>
       <tr>
-        <?php foreach ($table['headers'] as $header): ?>
+        <?php foreach ($table->headers() as $header): ?>
           <th><?= $header ?></th>
         <?php endforeach ?>
       </tr>
     </thead>
     <tbody>
-      <?php foreach ($table['rows'] as $row): ?>
+      <?php foreach ($table->rows() as $row): ?>
         <tr>
           <?php foreach ($row as $cell): ?>
             <td><?= $cell ?></td>
