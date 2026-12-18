@@ -1,0 +1,9 @@
+{
+  "field.table.column": "Colonne",
+  "field.table.row": "Ligne",
+  "field.table.clear": "Effacer le contenu",
+  "field.table.empty.rows": "Pas encore de rangées",
+  "field.table.delete.confirm.column": "Est-ce que tu veux vraiment supprimer cette colonne?",
+  "field.table.delete.confirm.row": "Est-ce que tu veux vraiment supprimer cette ligne?",
+  "field.table.delete.confirm.all": "Est-ce que tu veux vraiment supprimer toutes les entrées?"
+}
