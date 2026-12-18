@@ -1,0 +1,9 @@
+{
+  "field.table.column": "Columna",
+  "field.table.row": "Fila",
+  "field.table.clear": "Esborra el contingut",
+  "field.table.empty.rows": "Encara no hi ha files",
+  "field.table.delete.confirm.column": "Segur que vols eliminar aquesta columna?",
+  "field.table.delete.confirm.row": "Segur que vols eliminar aquesta fila?",
+  "field.table.delete.confirm.all": "Segur que vols eliminar totes les entrades?"
+}
