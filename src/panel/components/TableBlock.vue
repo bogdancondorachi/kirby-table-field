@@ -33,7 +33,12 @@
         </thead>
 
         <tbody>
-          <tr v-for="(row, rowIndex) in rows" :key="rowIndex">
+          <tr v-if="rows.length === 0">
+            <td :colspan="columns.length" class="k-table-empty">
+              {{ tableField.empty ?? $t('field.table.empty.rows') }}
+            </td>
+          </tr>
+          <tr v-for="(row, rowIndex) in rows" v-else :key="rowIndex">
             <td
               v-for="(cell, columnIndex) in row"
               :key="rowIndex + '-' + columnIndex"
@@ -93,10 +98,9 @@ export default {
         : [];
 
       if (table.length === 0) {
-        const rowCount = this.hasHeaders ? 2 : 1;
-        return Array.from({ length: rowCount }, () => {
-          return Array.from({ length: minColumns }).fill("");
-        });
+        return this.hasHeaders
+          ? [Array.from({ length: minColumns }).fill("")]
+          : [];
       }
 
       const width = Math.max(minColumns, ...table.map(row => row.length));

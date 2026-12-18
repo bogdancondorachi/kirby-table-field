@@ -215,6 +215,7 @@ export default {
   data() {
     return {
       dragNextSibling: null,
+      emptyColumnCount: this.minColumns,
       table: this.toTable(this.value),
     };
   },
@@ -265,10 +266,12 @@ export default {
     },
     columns() {
       if (this.hasHeaders === true) {
-        return this.table[0];
+        return this.table[0] ?? Array.from({ length: this.minColumns }).fill("");
       }
 
-      return Array.from({ length: this.table[0]?.length ?? this.minColumns }).fill("");
+      return Array.from({
+        length: this.table[0]?.length ?? this.emptyColumnCount,
+      }).fill("");
     },
     dragOptions() {
       return {
@@ -322,7 +325,7 @@ export default {
         },
         "-",
         {
-          disabled: this.rows.length <= 1,
+          disabled: this.rows.length === 0,
           icon: "trash",
           text: this.$t("delete"),
           click: "remove",
@@ -346,14 +349,24 @@ export default {
   watch: {
     value(value) {
       if (JSON.stringify(value) !== JSON.stringify(this.table)) {
-        this.table = this.toTable(value);
+        const table = this.toTable(value);
+
+        if (table.length === 0) {
+          this.emptyColumnCount = this.minColumns;
+        }
+
+        this.table = table;
       }
     },
   },
   methods: {
     add(type) {
       if (type === "column") {
-        this.table.forEach(row => row.push(""));
+        if (this.table.length === 0) {
+          this.emptyColumnCount++;
+        } else {
+          this.table.forEach(row => row.push(""));
+        }
       } else if (type === "row") {
         this.table.push(Array.from({ length: this.columns.length }).fill(""));
       }
@@ -390,7 +403,11 @@ export default {
     },
     duplicateItem(type, index) {
       if (type === "column") {
-        this.table.forEach(row => row.splice(index + 1, 0, row[index]));
+        if (this.table.length === 0) {
+          this.emptyColumnCount++;
+        } else {
+          this.table.forEach(row => row.splice(index + 1, 0, row[index]));
+        }
       } else if (type === "row") {
         const currentIndex = index + this.rowOffset;
         this.table.splice(currentIndex, 0, [...this.table[currentIndex]]);
@@ -399,17 +416,20 @@ export default {
       this.update();
     },
     emptyTable() {
-      return Array.from(
-        { length: this.headers === true ? 2 : 1 },
-        () => Array.from({ length: this.minColumns }).fill(""),
-      );
+      return this.headers === true
+        ? [Array.from({ length: this.minColumns }).fill("")]
+        : [];
     },
     insert(type, index, insert = "before") {
       const currentIndex = type === "column" ? index : index + this.rowOffset;
       const insertIndex = insert === "before" ? currentIndex : currentIndex + 1;
 
       if (type === "column") {
-        this.table.forEach(row => row.splice(insertIndex, 0, ""));
+        if (this.table.length === 0) {
+          this.emptyColumnCount++;
+        } else {
+          this.table.forEach(row => row.splice(insertIndex, 0, ""));
+        }
       } else if (type === "row") {
         this.table.splice(insertIndex, 0, Array.from({ length: this.columns.length }).fill(""));
       }
@@ -466,14 +486,24 @@ export default {
     remove(type, index) {
       if (type === "column") {
         this.showDialog(this.$t("field.table.delete.confirm.column"), () => {
-          this.table.forEach(row => row.splice(index, 1));
+          if (this.table.length === 0) {
+            this.emptyColumnCount--;
+          } else {
+            this.table.forEach(row => row.splice(index, 1));
+          }
         });
       } else if (type === "row") {
         this.showDialog(this.$t("field.table.delete.confirm.row"), () => {
+          const columnCount = this.columns.length;
           this.table.splice(index + this.rowOffset, 1);
+
+          if (this.hasHeaders === false && this.table.length === 0) {
+            this.emptyColumnCount = columnCount;
+          }
         });
       } else if (type === "all") {
         this.showDialog(this.$t("field.table.delete.confirm.all"), () => {
+          this.emptyColumnCount = this.minColumns;
           this.table = this.emptyTable();
         });
       }
