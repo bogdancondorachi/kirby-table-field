@@ -4,6 +4,7 @@ use Bogdancondorachi\TableField\TableField;
 
 load([
   'Bogdancondorachi\\TableField\\Table'      => 'src/classes/Table.php',
+  'Bogdancondorachi\\TableField\\TableData'  => 'src/classes/TableData.php',
   'Bogdancondorachi\\TableField\\TableField' => 'src/classes/TableField.php'
 ], __DIR__);
 
