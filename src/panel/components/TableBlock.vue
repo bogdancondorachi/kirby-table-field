@@ -64,10 +64,14 @@ export default {
       return this.field("caption", { marks: true }).marks;
     },
     table() {
-      return this.content.table ?? Array.from(
-        { length: this.hasHeaders ? 2 : 1 },
-        () => Array.from({ length: 2 }).fill(""),
-      );
+      const table = this.content.table;
+
+      return Array.isArray(table) && table.length > 0
+        ? table
+        : Array.from(
+            { length: this.hasHeaders ? 2 : 1 },
+            () => Array.from({ length: this.tableField.minColumns || 2 }).fill(""),
+          );
     },
     columns() {
       const firstRow = this.table[0] ?? [];

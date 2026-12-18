@@ -292,7 +292,10 @@ export default {
 
       let rows = typeof this.value === "string" ? parseRows(this.value) : this.value;
 
-      rows ||= Array.from({ length: this.hasHeaders ? 2 : 1 }, () => Array.from({ length: this.minColumns }).fill(""));
+      if (!Array.isArray(rows) || rows.length === 0) {
+        rows = Array.from({ length: this.hasHeaders ? 2 : 1 }, () => Array.from({ length: this.minColumns }).fill(""));
+      }
+
       rows.forEach((row) => {
         while (row.length < this.minColumns) row.push("");
       });
