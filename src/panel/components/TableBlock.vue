@@ -69,6 +69,7 @@
 
 <script>
 import { columnCapacity } from "../columns.js";
+import { normalizeTable } from "../tableData.js";
 
 export default {
   data() {
@@ -106,22 +107,7 @@ export default {
     },
     table() {
       const minColumns = this.tableField.minColumns ?? 2;
-      const table = Array.isArray(this.content.table)
-        ? this.content.table.filter(row => Array.isArray(row))
-        : [];
-
-      if (table.length === 0) {
-        return this.hasHeaders
-          ? [Array.from({ length: minColumns }).fill("")]
-          : [];
-      }
-
-      const width = Math.max(minColumns, ...table.map(row => row.length));
-
-      return table.map(row => [
-        ...row.map(cell => cell ?? ""),
-        ...Array.from({ length: width - row.length }).fill(""),
-      ]);
+      return normalizeTable(this.content.table, this.hasHeaders, minColumns);
     },
     tableField() {
       return this.field("table", {});
