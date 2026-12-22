@@ -58,133 +58,41 @@
           @pointerdown.capture="onSortHandlePointerDown"
           @mousedown.capture="onSortHandlePointerDown"
         >
-          <!-- Header Row -->
-          <thead>
-            <k-draggable
-              :options="columnDragOptions"
-              :handle="true"
-              element="tr"
-              @start="onDragStart($event, 'column')"
-              @end="onDrag($event, 'column')"
-            >
-              <th
-                v-if="hasIndexColumn"
-                data-mobile="true"
-                class="k-table-index-column"
-              >
-                #
-              </th>
+          <TableFieldHeader
+            :align="hasAlignment"
+            :columns="columns"
+            :column-options="columnOptions"
+            :disabled="disabled"
+            :drag-options="columnDragOptions"
+            :has-headers="hasHeaders"
+            :has-index-column="hasIndexColumn"
+            :has-options="hasOptions"
+            :is-sortable="isSortable"
+            @drag-end="onDragEnd"
+            @drag-start="onDragStart"
+            @item-option="itemOption"
+            @update-cell="updateCell"
+          />
 
-              <!-- Header Column -->
-              <th
-                v-for="(column, columnIndex) in columns"
-                :key="columnIndex + '-header'"
-                :data-align="hasAlignment"
-                data-mobile="true"
-                class="k-table-column k-table-header"
-                :class="[{ 'k-table-sortable-row': isSortable }]"
-              >
-                <k-bar>
-                  <k-sort-handle v-if="isSortable" class="k-table-sort-handle" tabindex="-1" />
-
-                  <k-text-input
-                    v-if="hasHeaders"
-                    :disabled="disabled"
-                    :spellcheck="false"
-                    :placeholder="`${$t('field.table.column')} ${columnIndex + 1}`"
-                    :value="column"
-                    @input="updateCell(0, columnIndex, $event)"
-                  />
-                  <k-text v-else>
-                    {{ $t('field.table.column') }} {{ columnIndex + 1 }}
-                  </k-text>
-
-                  <k-options-dropdown
-                    v-if="!disabled"
-                    :options="columnOptions"
-                    @option="columnOption($event, columnIndex)"
-                  />
-                </k-bar>
-              </th>
-
-              <th
-                v-if="hasOptions"
-                data-mobile="true"
-                class="k-table-options-column"
-              />
-            </k-draggable>
-          </thead>
-
-          <!-- Rows -->
-          <k-draggable
-            :options="rowDragOptions"
-            :handle="true"
-            element="tbody"
-            @start="onDragStart($event, 'row')"
-            @end="onDrag($event, 'row')"
-          >
-            <!-- Empty -->
-            <tr v-if="rows.length === 0">
-              <td :colspan="colspan" class="k-table-empty">
-                {{ empty ?? $t('field.table.empty.rows') }}
-              </td>
-            </tr>
-
-            <template v-else>
-              <tr
-                v-for="(row, rowIndex) in rows"
-                :key="'row-' + rowIndex"
-                :class="[{ 'k-table-sortable-row': isSortable && rows.length > 1 }]"
-                :data-sortable="isSortable && rows.length > 1"
-              >
-                <!-- Index & drag handle -->
-                <td
-                  v-if="hasIndexColumn"
-                  data-mobile="true"
-                  class="k-table-index-column"
-                >
-                  <div class="k-table-index" v-text="index + rowIndex" />
-
-                  <k-sort-handle
-                    v-if="isSortable && rows.length > 1"
-                    class="k-table-sort-handle"
-                    tabindex="-1"
-                  />
-                </td>
-
-                <!-- Column -->
-                <td
-                  v-for="(cell, columnIndex) in row"
-                  :key="rowIndex + '-' + columnIndex"
-                  :data-align="hasAlignment"
-                  data-mobile="true"
-                  class="k-table-column k-table-cell"
-                >
-                  <k-writer-input
-                    :disabled="disabled"
-                    :inline="true"
-                    :nodes="false"
-                    :marks="marks"
-                    :spellcheck="false"
-                    :value="cell"
-                    @input="updateCell(rowOffset + rowIndex, columnIndex, $event)"
-                  />
-                </td>
-
-                <!-- Options -->
-                <td
-                  v-if="hasOptions"
-                  data-mobile="true"
-                  class="k-table-options-column"
-                >
-                  <k-options-dropdown
-                    :options="rowOptions"
-                    @option="rowOption($event, rowIndex)"
-                  />
-                </td>
-              </tr>
-            </template>
-          </k-draggable>
+          <TableFieldBody
+            :align="hasAlignment"
+            :colspan="colspan"
+            :disabled="disabled"
+            :drag-options="rowDragOptions"
+            :empty="empty"
+            :has-index-column="hasIndexColumn"
+            :has-options="hasOptions"
+            :index="index"
+            :is-sortable="isSortable"
+            :marks="marks"
+            :row-offset="rowOffset"
+            :row-options="rowOptions"
+            :rows="rows"
+            @drag-end="onDragEnd"
+            @drag-start="onDragStart"
+            @item-option="itemOption"
+            @update-cell="updateCell"
+          />
         </table>
       </div>
       <div v-if="columnGhostStyle" aria-hidden="true" class="k-table-column-ghost-clip">
@@ -239,10 +147,16 @@ import {
   focusOutlineStyles,
   rowGhostStyle,
 } from "../tableGeometry.js";
+import TableFieldBody from "./TableFieldBody.vue";
+import TableFieldHeader from "./TableFieldHeader.vue";
 
 const columnScrollSpeed = 13;
 
 export default {
+  components: {
+    TableFieldBody,
+    TableFieldHeader,
+  },
   extends: "k-field",
   props: {
     align: String,
@@ -326,6 +240,63 @@ export default {
 
       return span;
     },
+    columns() {
+      if (this.hasHeaders === true) {
+        return this.table[0] ?? Array.from({ length: this.minColumns }).fill("");
+      }
+
+      return Array.from({
+        length: this.table[0]?.length ?? this.emptyColumnCount,
+      }).fill("");
+    },
+    hasAlignment() {
+      return this.align;
+    },
+    hasData() {
+      return this.table.some(row => row.some(cell => String(cell ?? "").trim() !== ""));
+    },
+    hasHeaders() {
+      return this.headers;
+    },
+    hasIndexColumn() {
+      return this.isSortable || this.index !== false;
+    },
+    hasOptions() {
+      return !this.disabled && this.rows.length !== 0;
+    },
+    isSortable() {
+      return !this.disabled && this.index !== false && this.sortable;
+    },
+    rowOffset() {
+      return this.hasHeaders === true
+        ? 1
+        : 0;
+    },
+    rows() {
+      return this.table.slice(this.rowOffset);
+    },
+    dragOptions() {
+      return {
+        disabled: !this.isSortable,
+        draggable: ".k-table-sortable-row",
+        fallbackClass: "k-table-row-fallback",
+        ghostClass: "k-table-row-ghost",
+        onChange: this.onRowDragChange,
+      };
+    },
+    columnDragOptions() {
+      return {
+        ...this.dragOptions,
+        onChange: this.onColumnDragChange,
+        scrollSpeed: columnScrollSpeed,
+      };
+    },
+    rowDragOptions() {
+      return {
+        ...this.dragOptions,
+        scrollFn: this.onRowAutoScroll,
+      };
+    },
     columnOptions() {
       return [
         {
@@ -361,60 +332,6 @@ export default {
         },
       ];
     },
-    columns() {
-      if (this.hasHeaders === true) {
-        return this.table[0] ?? Array.from({ length: this.minColumns }).fill("");
-      }
-
-      return Array.from({
-        length: this.table[0]?.length ?? this.emptyColumnCount,
-      }).fill("");
-    },
-    columnDragOptions() {
-      return {
-        ...this.dragOptions,
-        onChange: this.onColumnDragChange,
-        scrollSpeed: columnScrollSpeed,
-      };
-    },
-    dragOptions() {
-      return {
-        disabled: !this.isSortable,
-        draggable: ".k-table-sortable-row",
-        fallbackClass: "k-table-row-fallback",
-        ghostClass: "k-table-row-ghost",
-        onChange: this.onRowDragChange,
-      };
-    },
-    hasAlignment() {
-      return this.align;
-    },
-    hasData() {
-      return this.table.some(row => row.some(cell => String(cell ?? "").trim() !== ""));
-    },
-    hasHeaders() {
-      return this.headers;
-    },
-    hasIndexColumn() {
-      return this.isSortable || this.index !== false;
-    },
-    hasOptions() {
-      return !this.disabled && this.rows.length !== 0;
-    },
-    isSortable() {
-      return !this.disabled && this.index !== false && this.sortable;
-    },
-    rowOffset() {
-      return this.hasHeaders === true
-        ? 1
-        : 0;
-    },
-    rowDragOptions() {
-      return {
-        ...this.dragOptions,
-        scrollFn: this.onRowAutoScroll,
-      };
-    },
     rowOptions() {
       return [
         {
@@ -447,9 +364,6 @@ export default {
           click: "remove",
         },
       ];
-    },
-    rows() {
-      return this.table.slice(this.rowOffset);
     },
     tableOptions() {
       const options = [];
@@ -511,6 +425,25 @@ export default {
     this.stopRowDragTracking();
   },
   methods: {
+    itemOption(type, option, index) {
+      switch (option) {
+        case "insertBefore":
+          this.insert(type, index, "before");
+          break;
+        case "insertAfter":
+          this.insert(type, index, "after");
+          break;
+        case "clear":
+          this.clear(type, index);
+          break;
+        case "duplicate":
+          this.duplicateItem(type, index);
+          break;
+        case "remove":
+          this.remove(type, index);
+          break;
+      }
+    },
     add(type) {
       if (type === "column") {
         if (this.table.length === 0) {
@@ -524,33 +457,25 @@ export default {
 
       this.update();
     },
-    clear(type, index) {
+    insert(type, index, insert = "before") {
+      const currentIndex = type === "column"
+        ? index
+        : index + this.rowOffset;
+      const insertIndex = insert === "before"
+        ? currentIndex
+        : currentIndex + 1;
+
       if (type === "column") {
-        clearColumn(this.table, index);
+        if (this.table.length === 0) {
+          this.emptyColumnCount++;
+        } else {
+          insertColumn(this.table, insertIndex);
+        }
       } else if (type === "row") {
-        this.table[index + this.rowOffset].fill("");
+        this.table.splice(insertIndex, 0, Array.from({ length: this.columns.length }).fill(""));
       }
 
       this.update();
-    },
-    columnOption(option, columnIndex) {
-      switch (option) {
-        case "insertBefore":
-          this.insert("column", columnIndex, "before");
-          break;
-        case "insertAfter":
-          this.insert("column", columnIndex, "after");
-          break;
-        case "clear":
-          this.clear("column", columnIndex);
-          break;
-        case "duplicate":
-          this.duplicateItem("column", columnIndex);
-          break;
-        case "remove":
-          this.remove("column", columnIndex);
-          break;
-      }
     },
     duplicateItem(type, index) {
       if (type === "column") {
@@ -566,12 +491,67 @@ export default {
 
       this.update();
     },
-    exportCsv() {
-      if (!this.hasData) {
-        return;
+    clear(type, index) {
+      if (type === "column") {
+        clearColumn(this.table, index);
+      } else if (type === "row") {
+        this.table[index + this.rowOffset].fill("");
       }
 
-      downloadCsv(this.table, this.name);
+      this.update();
+    },
+    remove(type, index) {
+      if (type === "column") {
+        this.showDialog(this.$t("field.table.delete.confirm.column"), () => {
+          if (this.table.length === 0) {
+            this.emptyColumnCount--;
+          } else {
+            removeColumn(this.table, index);
+          }
+        });
+      } else if (type === "row") {
+        this.showDialog(this.$t("field.table.delete.confirm.row"), () => {
+          const columnCount = this.columns.length;
+          this.table.splice(index + this.rowOffset, 1);
+
+          if (this.hasHeaders === false && this.table.length === 0) {
+            this.emptyColumnCount = columnCount;
+          }
+        });
+      } else if (type === "all") {
+        this.showDialog(this.$t("field.table.delete.confirm.all"), () => {
+          this.emptyColumnCount = this.minColumns;
+          this.table = createEmptyTable(this.headers === true, this.minColumns);
+        });
+      }
+    },
+    showDialog(message, callback) {
+      this.$panel.dialog.open({
+        component: "k-remove-dialog",
+        props: { text: message },
+        on: {
+          submit: () => {
+            callback();
+            this.update();
+            this.$panel.dialog.close();
+          },
+        },
+      });
+    },
+    updateCell(rowIndex, columnIndex, value) {
+      this.table[rowIndex][columnIndex] = value;
+      this.update();
+    },
+    update() {
+      this.$emit("input", this.table.map(row => [...row]));
+      this.$nextTick(this.updateHorizontalScroll);
+    },
+    onImportFile(event) {
+      readCsvFile(
+        event,
+        content => this.importCsv(content),
+        () => this.$panel.notification.error(this.$t("field.table.import.error")),
+      );
     },
     importCsv(content) {
       const parsed = parseCsv(content);
@@ -620,27 +600,45 @@ export default {
         applyImport();
       }
     },
-    insert(type, index, insert = "before") {
-      const currentIndex = type === "column"
-        ? index
-        : index + this.rowOffset;
-      const insertIndex = insert === "before"
-        ? currentIndex
-        : currentIndex + 1;
-
-      if (type === "column") {
-        if (this.table.length === 0) {
-          this.emptyColumnCount++;
-        } else {
-          insertColumn(this.table, insertIndex);
-        }
-      } else if (type === "row") {
-        this.table.splice(insertIndex, 0, Array.from({ length: this.columns.length }).fill(""));
+    exportCsv() {
+      if (!this.hasData) {
+        return;
       }
 
-      this.update();
+      downloadCsv(this.table, this.name);
     },
-    onDrag(event, type) {
+    onDragStart(event, type) {
+      this.dragNextSibling = event.item.nextSibling;
+
+      if (type === "column") {
+        const table = event.from.closest("table");
+
+        this.draggedColumn = event.item;
+        this.columnDragScrollLeft = this.$refs.tableScroll.scrollLeft;
+        const pointer = event.originalEvent?.touches?.[0] ?? event.originalEvent;
+        this.dragPointerX = pointer?.clientX ?? null;
+        document.addEventListener("pointermove", this.onColumnPointerMove);
+        document.addEventListener("mousemove", this.onColumnPointerMove);
+        document.addEventListener("touchmove", this.onColumnPointerMove, { passive: true });
+        this.draggedCells = collectDraggedCells(table, event.oldIndex);
+
+        if (this.draggedCells.length > 0) {
+          event.item.classList.add("k-table-column-dragging");
+          this.updateColumnGhost(event.item);
+        }
+      } else if (type === "row") {
+        this.draggedRow = event.item;
+        const pointer = event.originalEvent?.touches?.[0] ?? event.originalEvent;
+        this.dragPointerY = pointer?.clientY ?? null;
+        document.addEventListener("pointermove", this.onRowPointerMove);
+        document.addEventListener("mousemove", this.onRowPointerMove);
+        document.addEventListener("touchmove", this.onRowPointerMove, { passive: true });
+        this.tableResizeObserver.observe(this.draggedRow);
+        this.updateRowGhost();
+      }
+      this.updateFocusOutline();
+    },
+    onDragEnd(event, type) {
       const { oldIndex: rawOldIndex, newIndex: rawNewIndex } = event;
 
       this.$nextTick(this.updateFocusOutline);
@@ -780,27 +778,6 @@ export default {
       this.moveColumnAtScrollEdge(pointer, direction, bounds);
       this.columnAutoScrollFrame = requestAnimationFrame(this.onColumnAutoScroll);
     },
-    onColumnScroll() {
-      this.updateHorizontalScroll();
-      if (this.draggedColumn) {
-        const scroll = this.$refs.tableScroll;
-        const direction = Math.sign(scroll.scrollLeft - this.columnDragScrollLeft);
-        this.columnDragScrollLeft = scroll.scrollLeft;
-        const pointer = this.columnAutoScrollPointer;
-        const rect = scroll.getBoundingClientRect();
-        const bounds = columnDragBounds(this.$refs.tableScroll, this.draggedColumn.parentNode);
-
-        if (direction && pointer
-          && pointer.x >= rect.left && pointer.x <= rect.right
-          && pointer.y >= rect.top && pointer.y <= rect.bottom
-          && (pointer.x <= bounds.left || pointer.x >= bounds.right)) {
-          this.moveColumnAtScrollEdge(pointer, direction, bounds);
-        }
-        this.updateColumnGhost(this.draggedColumn);
-      }
-      this.updateRowGhost();
-      this.updateFocusOutline();
-    },
     onRowDragChange() {
       this.updateRowGhost();
       this.updateFocusOutline();
@@ -846,13 +823,53 @@ export default {
         this.onRowDragChange();
       }
     },
+    stopColumnDragTracking() {
+      document.removeEventListener("pointermove", this.onColumnPointerMove);
+      document.removeEventListener("mousemove", this.onColumnPointerMove);
+      document.removeEventListener("touchmove", this.onColumnPointerMove);
+      if (this.columnAutoScrollFrame !== null) {
+        cancelAnimationFrame(this.columnAutoScrollFrame);
+      }
+      this.columnAutoScrollFrame = null;
+      this.columnAutoScrollPointer = null;
+      this.columnAutoScrollTime = null;
+      this.columnDragScrollLeft = null;
+    },
+    stopRowDragTracking() {
+      document.removeEventListener("pointermove", this.onRowPointerMove);
+      document.removeEventListener("mousemove", this.onRowPointerMove);
+      document.removeEventListener("touchmove", this.onRowPointerMove);
+    },
+    onColumnScroll() {
+      this.updateHorizontalScroll();
+      if (this.draggedColumn) {
+        const scroll = this.$refs.tableScroll;
+        const direction = Math.sign(scroll.scrollLeft - this.columnDragScrollLeft);
+        this.columnDragScrollLeft = scroll.scrollLeft;
+        const pointer = this.columnAutoScrollPointer;
+        const rect = scroll.getBoundingClientRect();
+        const bounds = columnDragBounds(this.$refs.tableScroll, this.draggedColumn.parentNode);
+
+        if (direction && pointer
+          && pointer.x >= rect.left && pointer.x <= rect.right
+          && pointer.y >= rect.top && pointer.y <= rect.bottom
+          && (pointer.x <= bounds.left || pointer.x >= bounds.right)) {
+          this.moveColumnAtScrollEdge(pointer, direction, bounds);
+        }
+        this.updateColumnGhost(this.draggedColumn);
+      }
+      this.updateRowGhost();
+      this.updateFocusOutline();
+    },
     onTableResize() {
       this.updateHorizontalScroll();
       this.updateRowGhost();
       this.updateFocusOutline();
     },
     onTableFocus(event) {
-      const target = event.type === "focusin" ? event.target : event.relatedTarget;
+      const target = event.type === "focusin"
+        ? event.target
+        : event.relatedTarget;
       let cell = null;
 
       if (target instanceof Element && this.$refs.tableScroll.contains(target)) {
@@ -874,131 +891,29 @@ export default {
 
       this.updateFocusOutline();
     },
-    onDragStart(event, type) {
-      this.dragNextSibling = event.item.nextSibling;
-
-      if (type === "column") {
-        const table = event.from.closest("table");
-
-        this.draggedColumn = event.item;
-        this.columnDragScrollLeft = this.$refs.tableScroll.scrollLeft;
-        const pointer = event.originalEvent?.touches?.[0] ?? event.originalEvent;
-        this.dragPointerX = pointer?.clientX ?? null;
-        document.addEventListener("pointermove", this.onColumnPointerMove);
-        document.addEventListener("mousemove", this.onColumnPointerMove);
-        document.addEventListener("touchmove", this.onColumnPointerMove, { passive: true });
-        this.draggedCells = collectDraggedCells(table, event.oldIndex);
-
-        if (this.draggedCells.length > 0) {
-          event.item.classList.add("k-table-column-dragging");
-          this.updateColumnGhost(event.item);
-        }
-      } else if (type === "row") {
-        this.draggedRow = event.item;
-        const pointer = event.originalEvent?.touches?.[0] ?? event.originalEvent;
-        this.dragPointerY = pointer?.clientY ?? null;
-        document.addEventListener("pointermove", this.onRowPointerMove);
-        document.addEventListener("mousemove", this.onRowPointerMove);
-        document.addEventListener("touchmove", this.onRowPointerMove, { passive: true });
-        this.tableResizeObserver.observe(this.draggedRow);
-        this.updateRowGhost();
+    updateHorizontalScroll() {
+      const scroll = this.$refs.tableScroll;
+      if (scroll) {
+        const index = scroll.querySelector("thead .k-table-index-column");
+        const options = scroll.querySelector("thead .k-table-options-column");
+        const fixedWidth = (index?.getBoundingClientRect().width ?? 0)
+          + (options?.getBoundingClientRect().width ?? 0);
+        this.visibleColumnCapacity = columnCapacity(scroll.clientWidth, fixedWidth);
+        this.hasHorizontalScroll = scroll.scrollWidth > scroll.clientWidth;
       }
-      this.updateFocusOutline();
-    },
-    onImportFile(event) {
-      readCsvFile(
-        event,
-        content => this.importCsv(content),
-        () => this.$panel.notification.error(this.$t("field.table.import.error")),
-      );
-    },
-    remove(type, index) {
-      if (type === "column") {
-        this.showDialog(this.$t("field.table.delete.confirm.column"), () => {
-          if (this.table.length === 0) {
-            this.emptyColumnCount--;
-          } else {
-            removeColumn(this.table, index);
-          }
-        });
-      } else if (type === "row") {
-        this.showDialog(this.$t("field.table.delete.confirm.row"), () => {
-          const columnCount = this.columns.length;
-          this.table.splice(index + this.rowOffset, 1);
-
-          if (this.hasHeaders === false && this.table.length === 0) {
-            this.emptyColumnCount = columnCount;
-          }
-        });
-      } else if (type === "all") {
-        this.showDialog(this.$t("field.table.delete.confirm.all"), () => {
-          this.emptyColumnCount = this.minColumns;
-          this.table = createEmptyTable(this.headers === true, this.minColumns);
-        });
-      }
-    },
-    rowOption(option, rowIndex) {
-      switch (option) {
-        case "insertBefore":
-          this.insert("row", rowIndex, "before");
-          break;
-        case "insertAfter":
-          this.insert("row", rowIndex, "after");
-          break;
-        case "clear":
-          this.clear("row", rowIndex);
-          break;
-        case "duplicate":
-          this.duplicateItem("row", rowIndex);
-          break;
-        case "remove":
-          this.remove("row", rowIndex);
-          break;
-      }
-    },
-    showDialog(message, callback) {
-      this.$panel.dialog.open({
-        component: "k-remove-dialog",
-        props: { text: message },
-        on: {
-          submit: () => {
-            callback();
-            this.update();
-            this.$panel.dialog.close();
-          },
-        },
-      });
-    },
-    stopColumnDragTracking() {
-      document.removeEventListener("pointermove", this.onColumnPointerMove);
-      document.removeEventListener("mousemove", this.onColumnPointerMove);
-      document.removeEventListener("touchmove", this.onColumnPointerMove);
-      if (this.columnAutoScrollFrame !== null) {
-        cancelAnimationFrame(this.columnAutoScrollFrame);
-      }
-      this.columnAutoScrollFrame = null;
-      this.columnAutoScrollPointer = null;
-      this.columnAutoScrollTime = null;
-      this.columnDragScrollLeft = null;
-    },
-    stopRowDragTracking() {
-      document.removeEventListener("pointermove", this.onRowPointerMove);
-      document.removeEventListener("mousemove", this.onRowPointerMove);
-      document.removeEventListener("touchmove", this.onRowPointerMove);
-    },
-    update() {
-      this.$emit("input", this.table.map(row => [...row]));
-      this.$nextTick(this.updateHorizontalScroll);
-    },
-    updateCell(rowIndex, columnIndex, value) {
-      this.table[rowIndex][columnIndex] = value;
-      this.update();
     },
     updateColumnGhost(header) {
       if (this.draggedCells.length > 0) {
         const lastCell = this.draggedCells[this.draggedCells.length - 1].cell;
         this.columnGhostStyle = columnGhostStyle(this.$refs.table, this.$refs.tableScroll, header, lastCell);
       }
+    },
+    updateRowGhost() {
+      if (!this.draggedRow) {
+        return;
+      }
+
+      this.rowGhostStyle = rowGhostStyle(this.$refs.table, this.$refs.tableScroll, this.draggedRow);
     },
     updateFocusOutline() {
       const cell = this.focusedCell;
@@ -1018,24 +933,6 @@ export default {
 
       this.focusClipStyle = styles.clip;
       this.focusOutlineStyle = styles.outline;
-    },
-    updateHorizontalScroll() {
-      const scroll = this.$refs.tableScroll;
-      if (scroll) {
-        const index = scroll.querySelector("thead .k-table-index-column");
-        const options = scroll.querySelector("thead .k-table-options-column");
-        const fixedWidth = (index?.getBoundingClientRect().width ?? 0)
-          + (options?.getBoundingClientRect().width ?? 0);
-        this.visibleColumnCapacity = columnCapacity(scroll.clientWidth, fixedWidth);
-        this.hasHorizontalScroll = scroll.scrollWidth > scroll.clientWidth;
-      }
-    },
-    updateRowGhost() {
-      if (!this.draggedRow) {
-        return;
-      }
-
-      this.rowGhostStyle = rowGhostStyle(this.$refs.table, this.$refs.tableScroll, this.draggedRow);
     },
   },
 };
