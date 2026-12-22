@@ -195,6 +195,9 @@
 <script>
 import { columnCapacity } from "../columns.js";
 
+const columnScrollSensitivity = 30;
+const columnScrollSpeed = 13;
+
 export default {
   extends: "k-field",
   props: {
@@ -236,6 +239,10 @@ export default {
   emits: ["input"],
   data() {
     return {
+      columnAutoScrollFrame: null,
+      columnAutoScrollPointer: null,
+      columnAutoScrollTime: null,
+      columnDragScrollLeft: null,
       columnGhostStyle: null,
       visibleColumnCapacity: 1,
       dragNextSibling: null,
@@ -306,6 +313,7 @@ export default {
       return {
         ...this.dragOptions,
         onChange: this.onColumnDragChange,
+        scrollSpeed: columnScrollSpeed,
       };
     },
     dragOptions() {
@@ -576,6 +584,11 @@ export default {
         return;
       }
 
+      this.columnAutoScrollPointer = { x: pointer.clientX, y: pointer.clientY };
+      if (this.columnAutoScrollFrame === null) {
+        this.columnAutoScrollFrame = requestAnimationFrame(this.onColumnAutoScroll);
+      }
+
       const previousX = this.dragPointerX;
       this.dragPointerX = pointer.clientX;
       const row = this.draggedColumn.parentNode;
@@ -588,17 +601,21 @@ export default {
         return;
       }
 
+      this.moveColumnAtX(pointer.clientX, Math.sign(pointer.clientX - previousX));
+    },
+    moveColumnAtX(x, direction) {
+      const row = this.draggedColumn.parentNode;
       const columns = Array.from(row.querySelectorAll(".k-table-header"));
       const target = columns.find((column) => {
         const rect = column.getBoundingClientRect();
-        return pointer.clientX >= rect.left && pointer.clientX < rect.right;
+        return x >= rect.left && x < rect.right;
       });
       const currentIndex = columns.indexOf(this.draggedColumn);
       const targetIndex = columns.indexOf(target);
 
       if (targetIndex === -1 || targetIndex === currentIndex
-        || (targetIndex > currentIndex && pointer.clientX < previousX)
-        || (targetIndex < currentIndex && pointer.clientX > previousX)) {
+        || (targetIndex > currentIndex && direction < 0)
+        || (targetIndex < currentIndex && direction > 0)) {
         return;
       }
 
@@ -608,9 +625,68 @@ export default {
       const newIndex = Array.from(row.children).indexOf(this.draggedColumn);
       this.onColumnDragChange({ item: this.draggedColumn, newIndex });
     },
+    moveColumnAtScrollEdge(pointer, direction, bounds) {
+      if (bounds.right <= bounds.left) {
+        return;
+      }
+
+      const padding = Math.min(0.5, (bounds.right - bounds.left) / 2);
+      const x = Math.max(bounds.left + padding, Math.min(pointer.x, bounds.right - padding));
+      this.moveColumnAtX(x, direction);
+    },
+    onColumnAutoScroll(time) {
+      this.columnAutoScrollFrame = null;
+      const pointer = this.columnAutoScrollPointer;
+      const scroll = this.$refs.tableScroll;
+      if (!this.draggedColumn || !pointer || !scroll) {
+        this.columnAutoScrollTime = null;
+        return;
+      }
+
+      const rect = scroll.getBoundingClientRect();
+      const inside = pointer.x >= rect.left && pointer.x <= rect.right
+        && pointer.y >= rect.top && pointer.y <= rect.bottom;
+      const nearLeft = pointer.x < rect.left + columnScrollSensitivity;
+      const nearRight = pointer.x > rect.right - columnScrollSensitivity;
+      if (inside || (!nearLeft && !nearRight)) {
+        this.columnAutoScrollTime = null;
+        return;
+      }
+
+      const direction = nearLeft && nearRight
+        ? (pointer.x < (rect.left + rect.right) / 2 ? -1 : 1)
+        : (nearLeft ? -1 : 1);
+      const elapsed = this.columnAutoScrollTime === null
+        ? 16
+        : Math.min(time - this.columnAutoScrollTime, 50);
+      this.columnAutoScrollTime = time;
+      const previousScroll = scroll.scrollLeft;
+      scroll.scrollLeft += direction * columnScrollSpeed * elapsed / 24;
+      if (scroll.scrollLeft === previousScroll) {
+        this.columnAutoScrollTime = null;
+        return;
+      }
+
+      const bounds = this.columnDragBounds(this.draggedColumn.parentNode);
+      this.moveColumnAtScrollEdge(pointer, direction, bounds);
+      this.columnAutoScrollFrame = requestAnimationFrame(this.onColumnAutoScroll);
+    },
     onColumnScroll() {
       this.updateHorizontalScroll();
       if (this.draggedColumn) {
+        const scroll = this.$refs.tableScroll;
+        const direction = Math.sign(scroll.scrollLeft - this.columnDragScrollLeft);
+        this.columnDragScrollLeft = scroll.scrollLeft;
+        const pointer = this.columnAutoScrollPointer;
+        const rect = scroll.getBoundingClientRect();
+        const bounds = this.columnDragBounds(this.draggedColumn.parentNode);
+
+        if (direction && pointer
+          && pointer.x >= rect.left && pointer.x <= rect.right
+          && pointer.y >= rect.top && pointer.y <= rect.bottom
+          && (pointer.x <= bounds.left || pointer.x >= bounds.right)) {
+          this.moveColumnAtScrollEdge(pointer, direction, bounds);
+        }
         this.updateColumnGhost(this.draggedColumn);
       }
     },
@@ -621,6 +697,7 @@ export default {
         const table = event.from.closest("table");
 
         this.draggedColumn = event.item;
+        this.columnDragScrollLeft = this.$refs.tableScroll.scrollLeft;
         const pointer = event.originalEvent?.touches?.[0] ?? event.originalEvent;
         this.dragPointerX = pointer?.clientX ?? null;
         document.addEventListener("pointermove", this.onColumnPointerMove);
@@ -715,6 +792,13 @@ export default {
       document.removeEventListener("pointermove", this.onColumnPointerMove);
       document.removeEventListener("mousemove", this.onColumnPointerMove);
       document.removeEventListener("touchmove", this.onColumnPointerMove);
+      if (this.columnAutoScrollFrame !== null) {
+        cancelAnimationFrame(this.columnAutoScrollFrame);
+      }
+      this.columnAutoScrollFrame = null;
+      this.columnAutoScrollPointer = null;
+      this.columnAutoScrollTime = null;
+      this.columnDragScrollLeft = null;
     },
     toTable(value) {
       let table = Array.isArray(value)
