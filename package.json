@@ -6,7 +6,8 @@
     "dev": "kirbyup serve src/panel/index.js",
     "build": "kirbyup src/panel/index.js",
     "lint": "eslint .",
-    "lint:fix": "eslint . --fix"
+    "lint:fix": "eslint . --fix",
+    "test": "node --test"
   },
   "devDependencies": {
     "@antfu/eslint-config": "^10.0.0",

@@ -4,7 +4,6 @@
 # Development
 /node_modules
 /vendor
-/tests
 
 # Temporary
 index.dev.mjs

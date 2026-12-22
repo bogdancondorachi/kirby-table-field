@@ -45,4 +45,10 @@ export default antfu(
       "regexp/no-super-linear-backtracking": "off",
     },
   },
+  {
+    files: ["tests/panel/*.test.js"],
+    rules: {
+      "test/no-import-node-test": "off",
+    },
+  },
 );

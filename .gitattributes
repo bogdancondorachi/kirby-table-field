@@ -13,6 +13,7 @@ pnpm-workspace.yaml export-ignore
 
 # Development
 .vscode/ export-ignore
+tests/** export-ignore
 .editorconfig export-ignore
 composer.lock export-ignore
 eslint.config.mjs export-ignore
