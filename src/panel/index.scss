@@ -161,8 +161,11 @@
       }
       .k-table-options-column {
         background: var(--table-color-back);
+        .k-options-dropdown-toggle {
+          aspect-ratio: auto;
+        }
         .k-dropdown-content {
-          translate: 0.5px 2px;
+          translate: 0.5px;
         }
       }
     }
@@ -176,24 +179,6 @@
         :focus-within
       ) {
       outline: none;
-      &::before {
-        content: "";
-        position: absolute;
-        inset: 0;
-        border: var(--outline);
-        border-radius: var(--input-rounded);
-        pointer-events: none;
-        z-index: 1;
-      }
-    }
-
-    tbody
-      .k-table-cell:not(.k-table-column-ghost):where(
-        :focus,
-        :focus-visible,
-        :focus-within
-      ) {
-      position: relative;
     }
 
     + footer {
@@ -258,6 +243,19 @@
   border-radius: var(--rounded);
   pointer-events: none;
   z-index: 4;
+}
+
+.k-table-focus-clip {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.k-table-focus-outline {
+  position: absolute;
+  outline: var(--outline);
+  border-radius: var(--input-rounded);
 }
 
 .k-block-type-table {

@@ -35,6 +35,8 @@
         ref="tableScroll"
         class="k-table-scroll"
         :class="{ 'k-table-has-horizontal-scroll': hasHorizontalScroll }"
+        @focusin="onTableFocus"
+        @focusout="onTableFocus"
         @scroll="onColumnScroll"
       >
         <table
@@ -45,6 +47,8 @@
             '--table-column-capacity': visibleColumnCapacity,
             '--table-fixed-column-count': Number(hasIndexColumn) + Number(hasOptions),
           }"
+          @pointerdown.capture="onSortHandlePointerDown"
+          @mousedown.capture="onSortHandlePointerDown"
         >
           <!-- Header Row -->
           <thead>
@@ -73,7 +77,7 @@
                 :class="[{ 'k-table-sortable-row': isSortable }]"
               >
                 <k-bar>
-                  <k-sort-handle v-if="isSortable" class="k-table-sort-handle" />
+                  <k-sort-handle v-if="isSortable" class="k-table-sort-handle" tabindex="-1" />
 
                   <k-text-input
                     v-if="hasHeaders"
@@ -136,6 +140,7 @@
                   <k-sort-handle
                     v-if="isSortable && rows.length > 1"
                     class="k-table-sort-handle"
+                    tabindex="-1"
                   />
                 </td>
 
@@ -178,6 +183,9 @@
         <div :style="columnGhostStyle" class="k-table-column-ghost-outline" />
       </div>
       <div v-if="rowGhostStyle" :style="rowGhostStyle" aria-hidden="true" class="k-table-row-ghost-outline" />
+      <div v-if="focusOutlineStyle" :style="focusClipStyle" aria-hidden="true" class="k-table-focus-clip">
+        <div :style="focusOutlineStyle" class="k-table-focus-outline" />
+      </div>
     </div>
 
     <!-- Footer -->
@@ -253,6 +261,9 @@ export default {
       draggedCells: [],
       draggedRow: null,
       emptyColumnCount: this.minColumns,
+      focusClipStyle: null,
+      focusedCell: null,
+      focusOutlineStyle: null,
       hasHorizontalScroll: false,
       rowGhostStyle: null,
       table: this.toTable(this.value),
@@ -513,6 +524,7 @@ export default {
     onDrag(event, type) {
       const { oldIndex: rawOldIndex, newIndex: rawNewIndex } = event;
 
+      this.$nextTick(this.updateFocusOutline);
       this.draggedCells.forEach(({ cell, nextSibling }) => {
         cell.parentNode.insertBefore(cell, nextSibling);
         cell.classList.remove("k-table-column-ghost");
@@ -708,9 +720,18 @@ export default {
         this.updateColumnGhost(this.draggedColumn);
       }
       this.updateRowGhost();
+      this.updateFocusOutline();
     },
     onRowDragChange() {
       this.updateRowGhost();
+      this.updateFocusOutline();
+    },
+    onSortHandlePointerDown(event) {
+      if (event.button === 0 && event.target instanceof Element
+        && event.target.closest(".k-table-sort-handle")) {
+        // Kirby's sort handles are hidden from assistive technology.
+        event.preventDefault();
+      }
     },
     onRowAutoScroll(_offsetX, offsetY, _event, _touchEvent, scrollElement) {
       if (scrollElement === this.$refs.tableScroll) {
@@ -772,6 +793,30 @@ export default {
     onTableResize() {
       this.updateHorizontalScroll();
       this.updateRowGhost();
+      this.updateFocusOutline();
+    },
+    onTableFocus(event) {
+      const target = event.type === "focusin" ? event.target : event.relatedTarget;
+      let cell = null;
+
+      if (target instanceof Element && this.$refs.tableScroll.contains(target)) {
+        cell = target.closest(".k-table-cell");
+        if (!cell && target.matches(".k-text-input")) {
+          cell = target.closest(".k-table-header");
+        }
+      }
+
+      if (this.focusedCell !== cell) {
+        if (this.focusedCell) {
+          this.tableResizeObserver.unobserve(this.focusedCell);
+        }
+        this.focusedCell = cell;
+        if (cell) {
+          this.tableResizeObserver.observe(cell);
+        }
+      }
+
+      this.updateFocusOutline();
     },
     onDragStart(event, type) {
       this.dragNextSibling = event.item.nextSibling;
@@ -808,6 +853,7 @@ export default {
         this.tableResizeObserver.observe(this.draggedRow);
         this.updateRowGhost();
       }
+      this.updateFocusOutline();
     },
     columnDragBounds(row) {
       const scrollRect = this.$refs.tableScroll.getBoundingClientRect();
@@ -946,6 +992,39 @@ export default {
           height: `${lastCell.getBoundingClientRect().bottom - headerRect.top}px`,
         };
       }
+    },
+    updateFocusOutline() {
+      const cell = this.focusedCell;
+      if (!cell || !this.$refs.tableScroll.contains(cell)
+        || cell === this.draggedColumn || cell.classList.contains("k-table-column-ghost")
+        || this.draggedRow?.contains(cell)) {
+        this.focusOutlineStyle = null;
+        return;
+      }
+
+      const cellRect = cell.getBoundingClientRect();
+      const tableRect = this.$refs.table.getBoundingClientRect();
+      const cellStyle = getComputedStyle(cell);
+      const bottom = cellRect.bottom - Number.parseFloat(cellStyle.borderBottomWidth);
+      const row = this.$refs.tableScroll.querySelector("thead tr");
+      const bounds = this.columnDragBounds(row);
+      const left = Math.max(cellRect.left + Number.parseFloat(cellStyle.borderLeftWidth), bounds.left);
+      const right = Math.min(cellRect.right, bounds.right);
+
+      if (right <= left) {
+        this.focusOutlineStyle = null;
+        return;
+      }
+
+      this.focusClipStyle = {
+        clipPath: `inset(-2px ${tableRect.right - bounds.right - 2}px -2px ${bounds.left - tableRect.left - 2}px)`,
+      };
+      this.focusOutlineStyle = {
+        top: `${cellRect.top - tableRect.top}px`,
+        left: `${left - tableRect.left}px`,
+        width: `${right - left}px`,
+        height: `${bottom - cellRect.top}px`,
+      };
     },
     updateHorizontalScroll() {
       const scroll = this.$refs.tableScroll;
