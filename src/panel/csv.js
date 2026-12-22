@@ -125,3 +125,24 @@ export function parseCsv(text) {
 
   return rows;
 }
+
+export function prepareCsvTable(rows, hasHeaders, minColumns, maxColumns) {
+  const maxWidth = Math.max(...rows.map(row => row.length));
+  const truncated = maxWidth > maxColumns;
+  const width = Math.max(minColumns, Math.min(maxWidth, maxColumns));
+
+  const table = rows.map((row, rowIndex) => {
+    const isHeader = hasHeaders === true && rowIndex === 0;
+    const cells = row
+      .slice(0, width)
+      .map(cell => fromPlainText(cell, isHeader));
+
+    while (cells.length < width) {
+      cells.push("");
+    }
+
+    return cells;
+  });
+
+  return { table, truncated };
+}

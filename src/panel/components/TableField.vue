@@ -211,7 +211,8 @@
 
 <script>
 import { columnCapacity } from "../columns.js";
-import { fromPlainText, parseCsv, serializeCsv } from "../csv.js";
+import { parseCsv, prepareCsvTable } from "../csv.js";
+import { downloadCsv, readCsvFile } from "../csvFile.js";
 import {
   appendColumn,
   clearColumn,
@@ -570,19 +571,7 @@ export default {
         return;
       }
 
-      const csv = serializeCsv(this.table);
-
-      const blob = new Blob([`\uFEFF${csv}`], { type: "text/csv;charset=utf-8;" });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      const name = (this.name || "table").replace(/[^\w-]+/g, "-").replace(/^-+|-+$/g, "") || "table";
-
-      link.href = url;
-      link.download = `${name}.csv`;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      downloadCsv(this.table, this.name);
     },
     importCsv(content) {
       const parsed = parseCsv(content);
@@ -592,22 +581,7 @@ export default {
         return;
       }
 
-      const maxWidth = Math.max(...parsed.map(row => row.length));
-      const truncated = maxWidth > this.maxColumns;
-      const width = Math.max(this.minColumns, Math.min(maxWidth, this.maxColumns));
-
-      const table = parsed.map((row, rowIndex) => {
-        const isHeader = this.hasHeaders === true && rowIndex === 0;
-        const cells = row
-          .slice(0, width)
-          .map(cell => fromPlainText(cell, isHeader));
-
-        while (cells.length < width) {
-          cells.push("");
-        }
-
-        return cells;
-      });
+      const { table, truncated } = prepareCsvTable(parsed, this.hasHeaders, this.minColumns, this.maxColumns);
 
       const applyImport = () => {
         this.table = table;
@@ -932,24 +906,11 @@ export default {
       this.updateFocusOutline();
     },
     onImportFile(event) {
-      const file = event.target.files?.[0];
-      event.target.value = "";
-
-      if (!file) {
-        return;
-      }
-
-      const reader = new FileReader();
-
-      reader.onload = () => {
-        this.importCsv(String(reader.result ?? ""));
-      };
-
-      reader.onerror = () => {
-        this.$panel.notification.error(this.$t("field.table.import.error"));
-      };
-
-      reader.readAsText(file, "UTF-8");
+      readCsvFile(
+        event,
+        content => this.importCsv(content),
+        () => this.$panel.notification.error(this.$t("field.table.import.error")),
+      );
     },
     remove(type, index) {
       if (type === "column") {
