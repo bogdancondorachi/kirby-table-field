@@ -28,6 +28,14 @@
           align-x="end"
         />
       </k-button-group>
+      <input
+        v-if="canImport"
+        ref="csvInput"
+        accept=".csv,text/csv"
+        hidden
+        type="file"
+        @change="onImportFile"
+      >
     </template>
 
     <div ref="table" :aria-disabled="disabled" class="k-table">
@@ -216,7 +224,15 @@ export default {
       default: true,
     },
     empty: String,
+    export: {
+      type: Boolean,
+      default: true,
+    },
     headers: {
+      type: Boolean,
+      default: true,
+    },
+    import: {
       type: Boolean,
       default: true,
     },
@@ -271,6 +287,9 @@ export default {
     };
   },
   computed: {
+    canImport() {
+      return this.import;
+    },
     colspan() {
       let span = this.columns.length;
 
@@ -343,6 +362,9 @@ export default {
     hasAlignment() {
       return this.align;
     },
+    hasData() {
+      return this.table.some(row => row.some(cell => String(cell ?? "").trim() !== ""));
+    },
     hasHeaders() {
       return this.headers;
     },
@@ -403,14 +425,37 @@ export default {
       return this.table.slice(this.rowOffset);
     },
     tableOptions() {
-      return [
-        {
-          click: () => this.remove("all"),
-          disabled: this.rows.length === 0 && this.columns.length <= this.minColumns,
-          icon: "trash",
-          text: this.$t("delete.all"),
-        },
-      ];
+      const options = [];
+
+      if (this.import) {
+        options.push({
+          click: () => this.$refs.csvInput?.click(),
+          icon: "upload",
+          text: this.$t("field.table.import"),
+        });
+      }
+
+      if (this.export) {
+        options.push({
+          click: () => this.exportCsv(),
+          disabled: !this.hasData,
+          icon: "download",
+          text: this.$t("field.table.export"),
+        });
+      }
+
+      if (options.length > 0) {
+        options.push("-");
+      }
+
+      options.push({
+        click: () => this.remove("all"),
+        disabled: this.rows.length === 0 && this.columns.length <= this.minColumns,
+        icon: "trash",
+        text: this.$t("delete.all"),
+      });
+
+      return options;
     },
   },
   watch: {
@@ -500,6 +545,111 @@ export default {
             Array.from({ length: this.minColumns }).fill(""),
           ]
         : [];
+    },
+    escapeCsvCell(cell) {
+      const value = this.toPlainText(cell);
+
+      if (/[",\r\n]/.test(value)) {
+        return `"${value.replace(/"/g, "\"\"")}"`;
+      }
+
+      return value;
+    },
+    exportCsv() {
+      if (!this.hasData) {
+        return;
+      }
+
+      const csv = this.table
+        .map(row => row.map(cell => this.escapeCsvCell(cell)).join(","))
+        .join("\r\n");
+
+      const blob = new Blob([`\uFEFF${csv}`], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      const name = (this.name || "table").replace(/[^\w-]+/g, "-").replace(/^-+|-+$/g, "") || "table";
+
+      link.href = url;
+      link.download = `${name}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    },
+    fromPlainText(value, isHeader = false) {
+      const text = String(value ?? "");
+
+      if (isHeader) {
+        return text.replace(/\n+/g, " ");
+      }
+
+      return text
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/\n/g, "<br>");
+    },
+    importCsv(content) {
+      const parsed = this.parseCsv(content);
+
+      if (parsed.length === 0) {
+        this.$panel.notification.error(this.$t("field.table.import.error"));
+        return;
+      }
+
+      const maxWidth = Math.max(...parsed.map(row => row.length));
+      const truncated = maxWidth > this.maxColumns;
+      const width = Math.max(this.minColumns, Math.min(maxWidth, this.maxColumns));
+
+      const table = parsed.map((row, rowIndex) => {
+        const isHeader = this.hasHeaders === true && rowIndex === 0;
+        const cells = row
+          .slice(0, width)
+          .map(cell => this.fromPlainText(cell, isHeader));
+
+        while (cells.length < width) {
+          cells.push("");
+        }
+
+        return cells;
+      });
+
+      const applyImport = () => {
+        this.table = table;
+        this.update();
+
+        if (truncated) {
+          this.$panel.notification.open({
+            icon: "alert",
+            message: this.$t("field.table.import.truncated", { max: this.maxColumns }),
+            theme: "notice",
+          });
+        } else {
+          this.$panel.notification.success(this.$t("field.table.import.success"));
+        }
+      };
+
+      if (this.hasData) {
+        this.$panel.dialog.open({
+          component: "k-text-dialog",
+          props: {
+            submitButton: {
+              icon: "upload",
+              text: this.$t("field.table.import"),
+              theme: "notice",
+            },
+            text: this.$t("field.table.import.confirm"),
+          },
+          on: {
+            submit: async () => {
+              await this.$panel.dialog.close();
+              applyImport();
+            },
+          },
+        });
+      } else {
+        applyImport();
+      }
     },
     insert(type, index, insert = "before") {
       const currentIndex = type === "column"
@@ -869,6 +1019,114 @@ export default {
           : scrollRect.right,
       };
     },
+    onImportFile(event) {
+      const file = event.target.files?.[0];
+      event.target.value = "";
+
+      if (!file) {
+        return;
+      }
+
+      const reader = new FileReader();
+
+      reader.onload = () => {
+        this.importCsv(String(reader.result ?? ""));
+      };
+
+      reader.onerror = () => {
+        this.$panel.notification.error(this.$t("field.table.import.error"));
+      };
+
+      reader.readAsText(file, "UTF-8");
+    },
+    parseCsv(text) {
+      const content = text.replace(/^\uFEFF/, "");
+
+      if (content.trim() === "") {
+        return [];
+      }
+
+      // Auto-detect comma vs semicolon delimiter from the first row outside quotes
+      let commas = 0;
+      let semicolons = 0;
+      let inQuotes = false;
+
+      for (let i = 0; i < content.length; i++) {
+        const char = content[i];
+
+        if (char === "\"") {
+          if (inQuotes && content[i + 1] === "\"") {
+            i++;
+          } else {
+            inQuotes = !inQuotes;
+          }
+        } else if (!inQuotes) {
+          if (char === "\r" || char === "\n") {
+            break;
+          }
+          if (char === ",") {
+            commas++;
+          } else if (char === ";") {
+            semicolons++;
+          }
+        }
+      }
+
+      const delimiter = semicolons > commas ? ";" : ",";
+      const rows = [];
+      let row = [];
+      let cell = "";
+      inQuotes = false;
+
+      for (let i = 0; i < content.length; i++) {
+        const char = content[i];
+        const next = content[i + 1];
+
+        if (inQuotes) {
+          if (char === "\"") {
+            if (next === "\"") {
+              cell += "\"";
+              i++;
+            } else {
+              inQuotes = false;
+            }
+          } else if (char === "\r") {
+            cell += "\n";
+            if (next === "\n") {
+              i++;
+            }
+          } else {
+            cell += char;
+          }
+        } else if (char === "\"") {
+          inQuotes = true;
+        } else if (char === delimiter) {
+          row.push(cell);
+          cell = "";
+        } else if (char === "\r" || char === "\n") {
+          if (char === "\r" && next === "\n") {
+            i++;
+          }
+          row.push(cell);
+          rows.push(row);
+          row = [];
+          cell = "";
+        } else {
+          cell += char;
+        }
+      }
+
+      if (cell !== "" || row.length > 0) {
+        row.push(cell);
+        rows.push(row);
+      }
+
+      while (rows.length > 0 && rows[rows.length - 1].length === 1 && rows[rows.length - 1][0] === "") {
+        rows.pop();
+      }
+
+      return rows;
+    },
     remove(type, index) {
       if (type === "column") {
         this.showDialog(this.$t("field.table.delete.confirm.column"), () => {
@@ -942,6 +1200,12 @@ export default {
       document.removeEventListener("pointermove", this.onRowPointerMove);
       document.removeEventListener("mousemove", this.onRowPointerMove);
       document.removeEventListener("touchmove", this.onRowPointerMove);
+    },
+    toPlainText(value) {
+      const html = String(value ?? "").replace(/<br\s*\/?>/gi, "\n");
+      const doc = new DOMParser().parseFromString(html, "text/html");
+
+      return (doc.body.textContent ?? "").replace(/\u00A0/g, " ");
     },
     toTable(value) {
       let table = Array.isArray(value)

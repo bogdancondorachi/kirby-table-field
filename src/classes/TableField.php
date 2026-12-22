@@ -23,10 +23,22 @@ class TableField extends InputField
   protected string|null $align = null;
 
   /**
+   * Allow exporting the table as CSV
+   */
+  #[Prop]
+  protected bool $export = true;
+
+  /**
    * If `false`, the first row is treated as a regular row
    */
   #[Prop]
   protected bool $headers = true;
+
+  /**
+   * Allow importing the table from CSV
+   */
+  #[Prop]
+  protected bool $import = true;
 
   /**
    * Start number of the index column or `false` to hide it
@@ -59,6 +71,11 @@ class TableField extends InputField
     return $this->align;
   }
 
+  public function export(): bool
+  {
+    return $this->export;
+  }
+
   public function fill(mixed $value): static
   {
     return parent::fill(
@@ -69,6 +86,11 @@ class TableField extends InputField
   public function headers(): bool
   {
     return $this->headers;
+  }
+
+  public function import(): bool
+  {
+    return $this->import;
   }
 
   public function index(): bool|int

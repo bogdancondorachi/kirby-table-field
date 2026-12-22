@@ -55,8 +55,10 @@ fields:
 | disabled   | `bool`          | `-`     | If `true`, the field is no longer editable and will not be saved |
 | duplicate  | `bool`          | `true`  | Toggles duplicating columns and rows in the table                |
 | empty      | `string`        | `-`     | The placeholder text if no rows exists                           |
+| export     | `bool`          | `true`  | Toggles exporting the table as a CSV file                        |
 | headers    | `bool`          | `true`  | Toggles the header row in the table                              |
 | help       | `string`        | `-`     | Optional help text below the field                               |
+| import     | `bool`          | `true`  | Toggles importing the table from a CSV file                      |
 | index      | `int`, `bool`   | `1`     | Specifies the starting index. If set to `false`, it removes the index column; in this case, `sortable` would be disabled as well                                                                        |
 | label      | `string`        | `-`     | Set the label above the field                                    |
 | marks      | `bool`, `array` | `true`  | Set the allowed HTML formats. Activate/deactivate them all by passing `true`/`false`                                                                                                     |
