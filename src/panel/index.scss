@@ -7,17 +7,13 @@
       --table-fixed-width: calc(var(--table-row-height) * var(--table-fixed-column-count, 0));
       --table-index-border: 0px;
       --table-index-overlap: calc(
-        var(--table-index-border) *
-          min(1, max(0, var(--table-column-count) - var(--table-visible-columns)))
+        var(--table-index-border) * min(1, max(0, var(--table-column-count) - var(--table-visible-columns)))
       );
       --table-column-width: calc(
         (100cqw - var(--table-fixed-width) + var(--table-index-overlap)) /
           min(var(--table-visible-columns), max(1, var(--table-column-count)))
       );
-      width: max(
-        100%,
-        calc(var(--table-fixed-width) + var(--table-column-width) * var(--table-column-count))
-      );
+      width: max(100%, calc(var(--table-fixed-width) + var(--table-column-width) * var(--table-column-count)));
       table-layout: fixed;
     }
     table[data-indexed="true"] {
@@ -116,8 +112,8 @@
         border-radius: 0;
         z-index: 3;
         td {
-          background: linear-gradient(var(--table-color-hover), var(--table-color-hover)),
-            var(--table-color-back) !important;
+          background:
+            linear-gradient(var(--table-color-hover), var(--table-color-hover)), var(--table-color-back) !important;
         }
         .k-table-index-column .k-table-index {
           display: none;
@@ -170,14 +166,8 @@
       }
     }
 
-    thead
-      .k-table-header:not(.k-table-column-dragging):has(.k-text-input:focus),
-    tbody
-      .k-table-cell:not(.k-table-column-ghost):where(
-        :focus,
-        :focus-visible,
-        :focus-within
-      ) {
+    thead .k-table-header:not(.k-table-column-dragging):has(.k-text-input:focus),
+    tbody .k-table-cell:not(.k-table-column-ghost):where(:focus, :focus-visible, :focus-within) {
       outline: none;
     }
 

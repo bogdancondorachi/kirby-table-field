@@ -77,6 +77,11 @@ export default {
     hasOptions: Boolean,
     isSortable: Boolean,
   },
-  emits: ["drag-end", "drag-start", "item-option", "update-cell"],
+  emits: [
+    "drag-end",
+    "drag-start",
+    "item-option",
+    "update-cell",
+  ],
 };
 </script>

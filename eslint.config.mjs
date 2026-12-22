@@ -13,10 +13,14 @@ export default antfu(
     vue: {
       overrides: {
         "vue/attributes-order": "error",
-        "vue/block-order": ["error", {
-          order: ["template", "script", "style"],
-        }],
+        "vue/block-order": [
+          "error",
+          {
+            order: ["template", "script", "style"],
+          },
+        ],
         "vue/component-definition-name-casing": "off",
+        "vue/custom-event-name-casing": ["error", "kebab-case"],
         "vue/multi-word-component-names": "off",
         "vue/prefer-template": "off",
         "vue/require-default-prop": "off",
@@ -33,7 +37,11 @@ export default antfu(
   },
   {
     rules: {
-      "style/brace-style": ["warn", "1tbs", { allowSingleLine: true }],
+      "style/brace-style": [
+        "warn",
+        "1tbs",
+        { allowSingleLine: true },
+      ],
       "regexp/no-super-linear-backtracking": "off",
     },
   },

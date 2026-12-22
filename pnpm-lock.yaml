@@ -11,6 +11,12 @@ importers:
       '@antfu/eslint-config':
         specifier: ^10.0.0
         version: 10.0.0(@typescript-eslint/typescript-estree@8.74.0(typescript@6.0.3))(@typescript-eslint/utils@8.74.0(eslint@10.15.0)(typescript@6.0.3))(@vue/compiler-sfc@3.5.46)(eslint-plugin-format@2.0.1(eslint@10.15.0))(eslint@10.15.0)(typescript@6.0.3)
+      '@stylistic/eslint-plugin':
+        specifier: ^5.10.0
+        version: 5.10.0(eslint@10.15.0)
+      eslint:
+        specifier: ^10.15.0
+        version: 10.15.0
       eslint-plugin-format:
         specifier: ^2.0.1
         version: 2.0.1(eslint@10.15.0)
