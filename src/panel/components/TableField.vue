@@ -118,12 +118,12 @@
 </template>
 
 <script>
-import { columnScrollSpeed } from "../columnAutoScroll.js";
-import { createColumnDragController } from "../columnDrag.js";
-import { columnCapacity } from "../columns.js";
-import { parseCsv, prepareCsvTable } from "../csv.js";
-import { downloadCsv, readCsvFile } from "../csvFile.js";
-import { createRowDragController } from "../rowDrag.js";
+import { columnScrollSpeed } from "../table/columnAutoScroll.js";
+import { createColumnDragController } from "../table/columnDrag.js";
+import { columnCapacity } from "../table/columns.js";
+import { parseCsv, prepareCsvTable } from "../table/csv.js";
+import { downloadCsv, readCsvFile } from "../table/csvFile.js";
+import { createRowDragController } from "../table/rowDrag.js";
 import {
   appendColumn,
   clearColumn,
@@ -134,17 +134,17 @@ import {
   moveRow,
   normalizeTable,
   removeColumn,
-} from "../tableData.js";
+} from "../table/tableData.js";
 import {
   moveDraggedCells,
   restoreDraggedCells,
   sortableIndices,
-} from "../tableDrag.js";
+} from "../table/tableDrag.js";
 import {
   columnGhostStyle,
   focusOutlineStyles,
   rowGhostStyle,
-} from "../tableGeometry.js";
+} from "../table/tableGeometry.js";
 import TableFieldBody from "./TableFieldBody.vue";
 import TableFieldHeader from "./TableFieldHeader.vue";
 

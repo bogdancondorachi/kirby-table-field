@@ -68,8 +68,8 @@
 </template>
 
 <script>
-import { columnCapacity } from "../columns.js";
-import { normalizeTable } from "../tableData.js";
+import { columnCapacity } from "../table/columns.js";
+import { normalizeTable } from "../table/tableData.js";
 
 export default {
   data() {
