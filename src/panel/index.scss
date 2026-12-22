@@ -1,7 +1,6 @@
 .k-table-field,
 .k-block-type-dataTable {
   .k-table {
-    overflow: auto;
     table {
       table-layout: auto;
     }
@@ -66,8 +65,8 @@
           }
         }
         .k-dropdown-content {
-          margin-top: 8px;
-          margin-left: 11px;
+          margin-top: 8.5px;
+          margin-left: 10.5px;
           .k-button {
             font-family: var(--font-sans);
             font-size: var(--text-sm);
@@ -76,12 +75,14 @@
             padding-inline: var(--button-padding);
           }
         }
-        &:has(.k-options-dropdown > dialog),
-        &:has(.k-text-input:focus) {
-          outline: var(--outline);
-          outline-offset: -2px;
-          border-radius: var(--input-rounded);
+        &:has(+ .k-table-options-column) .k-dropdown-content {
+          margin-left: 11px;
         }
+      }
+      th.k-table-header.k-table-row-ghost.k-table-column-dragging {
+        background: var(--table-color-back);
+        outline: none;
+        border-radius: 0;
       }
     }
 
@@ -122,15 +123,44 @@
         }
       }
       .k-table-cell {
-        &:where(:focus, :focus-visible, :focus-within) {
-          outline: var(--outline);
-          outline-offset: -2px;
-          border-radius: var(--input-rounded);
+        &.k-table-column-ghost {
+          background: var(--table-color-hover) !important;
+          outline: none;
+          border-radius: 0;
         }
       }
       .k-table-options-column {
         background: var(--table-color-back);
       }
+    }
+
+    thead
+      .k-table-header:not(.k-table-column-dragging):has(.k-text-input:focus),
+    tbody
+      .k-table-cell:not(.k-table-column-ghost):where(
+        :focus,
+        :focus-visible,
+        :focus-within
+      ) {
+      outline: none;
+      &::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        border: var(--outline);
+        border-radius: var(--input-rounded);
+        pointer-events: none;
+        z-index: 1;
+      }
+    }
+
+    tbody
+      .k-table-cell:not(.k-table-column-ghost):where(
+        :focus,
+        :focus-visible,
+        :focus-within
+      ) {
+      position: relative;
     }
 
     + footer {
@@ -139,6 +169,34 @@
       margin-top: var(--spacing-3);
     }
   }
+}
+
+.k-table-field .k-table {
+  min-width: 0;
+}
+
+.k-table-field .k-table-scroll,
+.k-block-type-dataTable .k-table {
+  overflow: auto;
+}
+
+:root:has(.k-table-field thead th.k-table-row-ghost),
+:root:has(.k-table-field thead th.k-table-row-ghost) * {
+  cursor: grabbing !important;
+}
+
+.k-table-column-ghost-clip {
+  position: absolute;
+  inset: 0;
+  overflow-x: clip;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.k-table-column-ghost-outline {
+  position: absolute;
+  outline: var(--outline);
+  border-radius: var(--rounded);
 }
 
 .k-block-type-table {

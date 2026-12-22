@@ -1,7 +1,8 @@
 <template>
   <k-field
     v-bind="$props"
-    :class="['k-table-field', $attrs.class]"
+    class="k-table-field"
+    :class="[$attrs.class]"
     :input="false"
     :style="$attrs.style"
   >
@@ -29,134 +30,140 @@
       </k-button-group>
     </template>
 
-    <div :aria-disabled="disabled" class="k-table">
-      <table :data-disabled="disabled" :data-indexed="hasIndexColumn">
-        <!-- Header Row -->
-        <thead>
-          <k-draggable
-            :options="dragOptions"
-            :handle="true"
-            element="tr"
-            @start="onDragStart"
-            @end="onDrag($event, 'column')"
-          >
-            <th
-              v-if="hasIndexColumn"
-              data-mobile="true"
-              class="k-table-index-column"
+    <div ref="table" :aria-disabled="disabled" class="k-table">
+      <div ref="tableScroll" class="k-table-scroll" @scroll="onColumnScroll">
+        <table :data-disabled="disabled" :data-indexed="hasIndexColumn">
+          <!-- Header Row -->
+          <thead>
+            <k-draggable
+              :options="columnDragOptions"
+              :handle="true"
+              element="tr"
+              @start="onDragStart($event, 'column')"
+              @end="onDrag($event, 'column')"
             >
-              #
-            </th>
-
-            <!-- Header Column -->
-            <th
-              v-for="(column, columnIndex) in columns"
-              :key="columnIndex + '-header'"
-              :data-align="hasAlignment"
-              data-mobile="true"
-              class="k-table-column k-table-header" :class="[{ 'k-table-sortable-row': isSortable }]"
-            >
-              <k-bar>
-                <k-sort-handle v-if="isSortable" class="k-table-sort-handle" />
-
-                <k-text-input
-                  v-if="hasHeaders"
-                  :disabled="disabled"
-                  :spellcheck="false"
-                  :placeholder="`${$t('field.table.column')} ${columnIndex + 1}`"
-                  :value="column"
-                  @input="updateCell(0, columnIndex, $event)"
-                />
-                <k-text v-else>
-                  {{ $t('field.table.column') }} {{ columnIndex + 1 }}
-                </k-text>
-
-                <k-options-dropdown
-                  v-if="!disabled"
-                  :options="columnOptions"
-                  @option="columnOption($event, columnIndex)"
-                />
-              </k-bar>
-            </th>
-
-            <th
-              v-if="hasOptions"
-              data-mobile="true"
-              class="k-table-options-column"
-            />
-          </k-draggable>
-        </thead>
-
-        <!-- Rows -->
-        <k-draggable
-          :options="dragOptions"
-          :handle="true"
-          element="tbody"
-          @start="onDragStart"
-          @end="onDrag($event, 'row')"
-        >
-          <!-- Empty -->
-          <tr v-if="rows.length === 0">
-            <td :colspan="colspan" class="k-table-empty">
-              {{ empty ?? $t('field.table.empty.rows') }}
-            </td>
-          </tr>
-
-          <template v-else>
-            <tr
-              v-for="(row, rowIndex) in rows"
-              :key="'row-' + rowIndex"
-              :class="[{ 'k-table-sortable-row': isSortable && rows.length > 1 }]"
-              :data-sortable="isSortable && rows.length > 1"
-            >
-              <!-- Index & drag handle -->
-              <td
+              <th
                 v-if="hasIndexColumn"
                 data-mobile="true"
                 class="k-table-index-column"
               >
-                <div class="k-table-index" v-text="index + rowIndex" />
+                #
+              </th>
 
-                <k-sort-handle
-                  v-if="isSortable && rows.length > 1"
-                  class="k-table-sort-handle"
-                />
-              </td>
-
-              <!-- Column -->
-              <td
-                v-for="(cell, columnIndex) in row"
-                :key="rowIndex + '-' + columnIndex"
+              <!-- Header Column -->
+              <th
+                v-for="(column, columnIndex) in columns"
+                :key="columnIndex + '-header'"
                 :data-align="hasAlignment"
                 data-mobile="true"
-                class="k-table-column k-table-cell"
+                class="k-table-column k-table-header"
+                :class="[{ 'k-table-sortable-row': isSortable }]"
               >
-                <k-writer-input
-                  :disabled="disabled"
-                  :inline="true"
-                  :nodes="false"
-                  :marks="marks"
-                  :spellcheck="false"
-                  :value="cell"
-                  @input="updateCell(rowOffset + rowIndex, columnIndex, $event)"
-                />
-              </td>
+                <k-bar>
+                  <k-sort-handle v-if="isSortable" class="k-table-sort-handle" />
 
-              <!-- Options -->
-              <td
+                  <k-text-input
+                    v-if="hasHeaders"
+                    :disabled="disabled"
+                    :spellcheck="false"
+                    :placeholder="`${$t('field.table.column')} ${columnIndex + 1}`"
+                    :value="column"
+                    @input="updateCell(0, columnIndex, $event)"
+                  />
+                  <k-text v-else>
+                    {{ $t('field.table.column') }} {{ columnIndex + 1 }}
+                  </k-text>
+
+                  <k-options-dropdown
+                    v-if="!disabled"
+                    :options="columnOptions"
+                    @option="columnOption($event, columnIndex)"
+                  />
+                </k-bar>
+              </th>
+
+              <th
                 v-if="hasOptions"
                 data-mobile="true"
                 class="k-table-options-column"
-              >
-                <k-options-dropdown
-                  :options="rowOptions"
-                  @option="rowOption($event, rowIndex)"
-                />
+              />
+            </k-draggable>
+          </thead>
+
+          <!-- Rows -->
+          <k-draggable
+            :options="dragOptions"
+            :handle="true"
+            element="tbody"
+            @start="onDragStart"
+            @end="onDrag($event, 'row')"
+          >
+            <!-- Empty -->
+            <tr v-if="rows.length === 0">
+              <td :colspan="colspan" class="k-table-empty">
+                {{ empty ?? $t('field.table.empty.rows') }}
               </td>
             </tr>
-          </template>
-        </k-draggable>
-      </table>
+
+            <template v-else>
+              <tr
+                v-for="(row, rowIndex) in rows"
+                :key="'row-' + rowIndex"
+                :class="[{ 'k-table-sortable-row': isSortable && rows.length > 1 }]"
+                :data-sortable="isSortable && rows.length > 1"
+              >
+                <!-- Index & drag handle -->
+                <td
+                  v-if="hasIndexColumn"
+                  data-mobile="true"
+                  class="k-table-index-column"
+                >
+                  <div class="k-table-index" v-text="index + rowIndex" />
+
+                  <k-sort-handle
+                    v-if="isSortable && rows.length > 1"
+                    class="k-table-sort-handle"
+                  />
+                </td>
+
+                <!-- Column -->
+                <td
+                  v-for="(cell, columnIndex) in row"
+                  :key="rowIndex + '-' + columnIndex"
+                  :data-align="hasAlignment"
+                  data-mobile="true"
+                  class="k-table-column k-table-cell"
+                >
+                  <k-writer-input
+                    :disabled="disabled"
+                    :inline="true"
+                    :nodes="false"
+                    :marks="marks"
+                    :spellcheck="false"
+                    :value="cell"
+                    @input="updateCell(rowOffset + rowIndex, columnIndex, $event)"
+                  />
+                </td>
+
+                <!-- Options -->
+                <td
+                  v-if="hasOptions"
+                  data-mobile="true"
+                  class="k-table-options-column"
+                >
+                  <k-options-dropdown
+                    :options="rowOptions"
+                    @option="rowOption($event, rowIndex)"
+                  />
+                </td>
+              </tr>
+            </template>
+          </k-draggable>
+        </table>
+      </div>
+      <div v-if="columnGhostStyle" aria-hidden="true" class="k-table-column-ghost-clip">
+        <div :style="columnGhostStyle" class="k-table-column-ghost-outline" />
+      </div>
     </div>
 
     <!-- Footer -->
@@ -214,7 +221,11 @@ export default {
   emits: ["input"],
   data() {
     return {
+      columnGhostStyle: null,
       dragNextSibling: null,
+      dragPointerX: null,
+      draggedColumn: null,
+      draggedCells: [],
       emptyColumnCount: this.minColumns,
       table: this.toTable(this.value),
     };
@@ -273,6 +284,12 @@ export default {
         length: this.table[0]?.length ?? this.emptyColumnCount,
       }).fill("");
     },
+    columnDragOptions() {
+      return {
+        ...this.dragOptions,
+        onChange: this.onColumnDragChange,
+      };
+    },
     dragOptions() {
       return {
         disabled: !this.isSortable,
@@ -297,7 +314,9 @@ export default {
       return !this.disabled && this.index !== false && this.sortable;
     },
     rowOffset() {
-      return this.hasHeaders === true ? 1 : 0;
+      return this.hasHeaders === true
+        ? 1
+        : 0;
     },
     rowOptions() {
       return [
@@ -359,6 +378,9 @@ export default {
       }
     },
   },
+  beforeUnmount() {
+    this.stopColumnDragTracking();
+  },
   methods: {
     add(type) {
       if (type === "column") {
@@ -417,12 +439,18 @@ export default {
     },
     emptyTable() {
       return this.headers === true
-        ? [Array.from({ length: this.minColumns }).fill("")]
+        ? [
+            Array.from({ length: this.minColumns }).fill(""),
+          ]
         : [];
     },
     insert(type, index, insert = "before") {
-      const currentIndex = type === "column" ? index : index + this.rowOffset;
-      const insertIndex = insert === "before" ? currentIndex : currentIndex + 1;
+      const currentIndex = type === "column"
+        ? index
+        : index + this.rowOffset;
+      const insertIndex = insert === "before"
+        ? currentIndex
+        : currentIndex + 1;
 
       if (type === "column") {
         if (this.table.length === 0) {
@@ -439,6 +467,20 @@ export default {
     onDrag(event, type) {
       const { oldIndex: rawOldIndex, newIndex: rawNewIndex } = event;
 
+      this.draggedCells.forEach(({ cell, nextSibling }) => {
+        cell.parentNode.insertBefore(cell, nextSibling);
+        cell.classList.remove("k-table-column-ghost");
+      });
+      this.draggedCells = [];
+
+      if (type === "column" && event.item) {
+        this.stopColumnDragTracking();
+        event.item.classList.remove("k-table-column-dragging");
+        this.draggedColumn = null;
+        this.dragPointerX = null;
+        this.columnGhostStyle = null;
+      }
+
       // Put the dragged element back where Vue expects it,
       // the new order gets rendered from the updated table data
       if (event.from && event.item) {
@@ -452,7 +494,9 @@ export default {
       }
 
       if (type === "column") {
-        const offset = this.hasIndexColumn === true ? 1 : 0;
+        const offset = this.hasIndexColumn === true
+          ? 1
+          : 0;
         const maxCol = this.columns.length - 1;
         const validOld = Math.max(0, Math.min(rawOldIndex - offset, maxCol));
         const validNew = Math.max(0, Math.min(rawNewIndex - offset, maxCol));
@@ -480,8 +524,108 @@ export default {
 
       this.update();
     },
-    onDragStart(event) {
+    onColumnDragChange(event) {
+      const firstColumn = this.hasIndexColumn ? 1 : 0;
+      const newIndex = Math.max(firstColumn, Math.min(event.newIndex, firstColumn + this.columns.length - 1));
+
+      this.draggedCells.forEach(({ cell }) => {
+        const row = cell.parentNode;
+        const target = row.children[newIndex];
+        const currentIndex = Array.from(row.children).indexOf(cell);
+
+        row.insertBefore(cell, currentIndex < newIndex
+          ? target.nextSibling
+          : target);
+      });
+
+      this.updateColumnGhost(event.item);
+    },
+    onColumnPointerMove(event) {
+      if (!this.draggedColumn) {
+        return;
+      }
+
+      const pointer = event.touches ? event.touches[0] : event;
+      if (!pointer) {
+        return;
+      }
+
+      const previousX = this.dragPointerX;
+      this.dragPointerX = pointer.clientX;
+      const row = this.draggedColumn.parentNode;
+      const rowRect = this.draggedColumn.getBoundingClientRect();
+      const bounds = this.columnDragBounds(row);
+
+      if (previousX === null || pointer.clientX === previousX
+        || (pointer.clientY >= rowRect.top && pointer.clientY <= rowRect.bottom)
+        || pointer.clientX < bounds.left || pointer.clientX > bounds.right) {
+        return;
+      }
+
+      const columns = Array.from(row.querySelectorAll(".k-table-header"));
+      const target = columns.find((column) => {
+        const rect = column.getBoundingClientRect();
+        return pointer.clientX >= rect.left && pointer.clientX < rect.right;
+      });
+      const currentIndex = columns.indexOf(this.draggedColumn);
+      const targetIndex = columns.indexOf(target);
+
+      if (targetIndex === -1 || targetIndex === currentIndex
+        || (targetIndex > currentIndex && pointer.clientX < previousX)
+        || (targetIndex < currentIndex && pointer.clientX > previousX)) {
+        return;
+      }
+
+      row.insertBefore(this.draggedColumn, targetIndex > currentIndex
+        ? target.nextElementSibling
+        : target);
+      const newIndex = Array.from(row.children).indexOf(this.draggedColumn);
+      this.onColumnDragChange({ item: this.draggedColumn, newIndex });
+    },
+    onColumnScroll() {
+      if (this.draggedColumn) {
+        this.updateColumnGhost(this.draggedColumn);
+      }
+    },
+    onDragStart(event, type) {
       this.dragNextSibling = event.item.nextSibling;
+
+      if (type === "column") {
+        const table = event.from.closest("table");
+
+        this.draggedColumn = event.item;
+        const pointer = event.originalEvent?.touches?.[0] ?? event.originalEvent;
+        this.dragPointerX = pointer?.clientX ?? null;
+        document.addEventListener("pointermove", this.onColumnPointerMove);
+        document.addEventListener("mousemove", this.onColumnPointerMove);
+        document.addEventListener("touchmove", this.onColumnPointerMove, { passive: true });
+        this.draggedCells = Array.from(table.tBodies[0].rows)
+          .map(row => row.children[event.oldIndex])
+          .filter(cell => cell?.classList.contains("k-table-cell"))
+          .map((cell) => {
+            cell.classList.add("k-table-column-ghost");
+            return { cell, nextSibling: cell.nextSibling };
+          });
+
+        if (this.draggedCells.length > 0) {
+          event.item.classList.add("k-table-column-dragging");
+          this.updateColumnGhost(event.item);
+        }
+      }
+    },
+    columnDragBounds(row) {
+      const scrollRect = this.$refs.tableScroll.getBoundingClientRect();
+      const index = row.querySelector(".k-table-index-column");
+      const options = row.querySelector(".k-table-options-column");
+
+      return {
+        left: index
+          ? Math.max(scrollRect.left, index.getBoundingClientRect().right)
+          : scrollRect.left,
+        right: options
+          ? Math.min(scrollRect.right, options.getBoundingClientRect().left)
+          : scrollRect.right,
+      };
     },
     remove(type, index) {
       if (type === "column") {
@@ -540,6 +684,11 @@ export default {
         },
       });
     },
+    stopColumnDragTracking() {
+      document.removeEventListener("pointermove", this.onColumnPointerMove);
+      document.removeEventListener("mousemove", this.onColumnPointerMove);
+      document.removeEventListener("touchmove", this.onColumnPointerMove);
+    },
     toTable(value) {
       let table = Array.isArray(value)
         ? value.filter(row => Array.isArray(row)).map(row => row.map(cell => cell ?? ""))
@@ -565,6 +714,29 @@ export default {
     updateCell(rowIndex, columnIndex, value) {
       this.table[rowIndex][columnIndex] = value;
       this.update();
+    },
+    updateColumnGhost(header) {
+      if (this.draggedCells.length > 0) {
+        const lastCell = this.draggedCells[this.draggedCells.length - 1].cell;
+        const headerRect = header.getBoundingClientRect();
+        const tableRect = this.$refs.table.getBoundingClientRect();
+        const bounds = this.columnDragBounds(header.parentNode);
+        const borderWidth = Number.parseFloat(getComputedStyle(header).borderLeftWidth);
+        const left = Math.max(headerRect.left + borderWidth, bounds.left);
+        const right = Math.min(headerRect.right, bounds.right);
+
+        if (right <= left) {
+          this.columnGhostStyle = null;
+          return;
+        }
+
+        this.columnGhostStyle = {
+          top: `${headerRect.top - tableRect.top}px`,
+          left: `${left - tableRect.left}px`,
+          width: `${right - left}px`,
+          height: `${lastCell.getBoundingClientRect().bottom - headerRect.top}px`,
+        };
+      }
     },
   },
 };
