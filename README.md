@@ -67,6 +67,16 @@ fields:
 | sortable   | `bool`          | `true`  | Toggles row and column reordering via drag and drop and options menus |
 | translate  | `bool`          | `true`  | If `false`, the field will be disabled in non-default languages and cannot be translated. This is only relevant in multi-language setups.                                                                     |
 
+### CSV import and export
+
+Use the table's options menu to import or export a CSV file. These actions can be disabled with the `import` and `export` properties.
+
+- Imports use UTF-8 and automatically detect comma or semicolon delimiters from the first row. Quoted cells and multiline values are supported.
+- Importing replaces the table. If it contains data, confirmation is required first.
+- Rows are padded to the same width, with at least `minColumns` columns. Columns beyond `maxColumns` are discarded and a notice is shown.
+- When headers are enabled, the first imported row becomes the header. Line breaks in headers are replaced with spaces.
+- Exports use UTF-8 with a byte order mark and comma delimiters. Cell formatting is converted to plain text, so formatting is not retained when reimporting.
+
 ### Use the field in your template:
 
 ```php
