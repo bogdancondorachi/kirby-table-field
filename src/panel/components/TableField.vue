@@ -105,10 +105,10 @@
 
           <!-- Rows -->
           <k-draggable
-            :options="dragOptions"
+            :options="rowDragOptions"
             :handle="true"
             element="tbody"
-            @start="onDragStart"
+            @start="onDragStart($event, 'row')"
             @end="onDrag($event, 'row')"
           >
             <!-- Empty -->
@@ -177,6 +177,7 @@
       <div v-if="columnGhostStyle" aria-hidden="true" class="k-table-column-ghost-clip">
         <div :style="columnGhostStyle" class="k-table-column-ghost-outline" />
       </div>
+      <div v-if="rowGhostStyle" :style="rowGhostStyle" aria-hidden="true" class="k-table-row-ghost-outline" />
     </div>
 
     <!-- Footer -->
@@ -247,10 +248,13 @@ export default {
       visibleColumnCapacity: 1,
       dragNextSibling: null,
       dragPointerX: null,
+      dragPointerY: null,
       draggedColumn: null,
       draggedCells: [],
+      draggedRow: null,
       emptyColumnCount: this.minColumns,
       hasHorizontalScroll: false,
+      rowGhostStyle: null,
       table: this.toTable(this.value),
       tableResizeObserver: null,
     };
@@ -322,6 +326,7 @@ export default {
         draggable: ".k-table-sortable-row",
         fallbackClass: "k-table-row-fallback",
         ghostClass: "k-table-row-ghost",
+        onChange: this.onRowDragChange,
       };
     },
     hasAlignment() {
@@ -343,6 +348,12 @@ export default {
       return this.hasHeaders === true
         ? 1
         : 0;
+    },
+    rowDragOptions() {
+      return {
+        ...this.dragOptions,
+        scrollFn: this.onRowAutoScroll,
+      };
     },
     rowOptions() {
       return [
@@ -406,7 +417,7 @@ export default {
     },
   },
   mounted() {
-    this.tableResizeObserver = new ResizeObserver(this.updateHorizontalScroll);
+    this.tableResizeObserver = new ResizeObserver(this.onTableResize);
     this.tableResizeObserver.observe(this.$refs.tableScroll);
     this.tableResizeObserver.observe(this.$refs.tableScroll.querySelector("table"));
     this.updateHorizontalScroll();
@@ -414,6 +425,7 @@ export default {
   beforeUnmount() {
     this.tableResizeObserver.disconnect();
     this.stopColumnDragTracking();
+    this.stopRowDragTracking();
   },
   methods: {
     add(type) {
@@ -513,6 +525,12 @@ export default {
         this.draggedColumn = null;
         this.dragPointerX = null;
         this.columnGhostStyle = null;
+      } else if (type === "row" && this.draggedRow) {
+        this.stopRowDragTracking();
+        this.tableResizeObserver.unobserve(this.draggedRow);
+        this.draggedRow = null;
+        this.dragPointerY = null;
+        this.rowGhostStyle = null;
       }
 
       // Put the dragged element back where Vue expects it,
@@ -689,6 +707,71 @@ export default {
         }
         this.updateColumnGhost(this.draggedColumn);
       }
+      this.updateRowGhost();
+    },
+    onRowDragChange() {
+      this.updateRowGhost();
+    },
+    onRowAutoScroll(_offsetX, offsetY, _event, _touchEvent, scrollElement) {
+      if (scrollElement === this.$refs.tableScroll) {
+        scrollElement.scrollTop += offsetY;
+        return;
+      }
+
+      return "continue";
+    },
+    onRowPointerMove(event) {
+      if (!this.draggedRow) {
+        return;
+      }
+
+      const pointer = event.touches ? event.touches[0] : event;
+      if (!pointer) {
+        return;
+      }
+
+      const previousY = this.dragPointerY;
+      this.dragPointerY = pointer.clientY;
+      const body = this.draggedRow.parentNode;
+      const bodyRect = body.getBoundingClientRect();
+      const scrollRect = this.$refs.tableScroll.getBoundingClientRect();
+
+      if (previousY === null || pointer.clientY === previousY
+        || (pointer.clientX >= scrollRect.left && pointer.clientX <= scrollRect.right
+          && pointer.clientY >= bodyRect.top && pointer.clientY <= bodyRect.bottom)) {
+        return;
+      }
+
+      const rows = Array.from(body.children)
+        .filter(row => row.matches(".k-table-sortable-row")
+          && !row.classList.contains("k-table-row-fallback"));
+      const first = rows[0];
+      const last = rows[rows.length - 1];
+      const target = pointer.clientY < first.getBoundingClientRect().top
+        ? first
+        : pointer.clientY > last.getBoundingClientRect().bottom
+          ? last
+          : rows.find((row) => {
+              const rect = row.getBoundingClientRect();
+              return pointer.clientY >= rect.top && pointer.clientY < rect.bottom;
+            });
+      const currentIndex = rows.indexOf(this.draggedRow);
+      const targetIndex = rows.indexOf(target);
+
+      if (targetIndex === -1 || targetIndex === currentIndex
+        || (targetIndex > currentIndex && pointer.clientY < previousY)
+        || (targetIndex < currentIndex && pointer.clientY > previousY)) {
+        return;
+      }
+
+      body.insertBefore(this.draggedRow, targetIndex > currentIndex
+        ? target.nextElementSibling
+        : target);
+      this.onRowDragChange();
+    },
+    onTableResize() {
+      this.updateHorizontalScroll();
+      this.updateRowGhost();
     },
     onDragStart(event, type) {
       this.dragNextSibling = event.item.nextSibling;
@@ -715,6 +798,15 @@ export default {
           event.item.classList.add("k-table-column-dragging");
           this.updateColumnGhost(event.item);
         }
+      } else if (type === "row") {
+        this.draggedRow = event.item;
+        const pointer = event.originalEvent?.touches?.[0] ?? event.originalEvent;
+        this.dragPointerY = pointer?.clientY ?? null;
+        document.addEventListener("pointermove", this.onRowPointerMove);
+        document.addEventListener("mousemove", this.onRowPointerMove);
+        document.addEventListener("touchmove", this.onRowPointerMove, { passive: true });
+        this.tableResizeObserver.observe(this.draggedRow);
+        this.updateRowGhost();
       }
     },
     columnDragBounds(row) {
@@ -800,6 +892,11 @@ export default {
       this.columnAutoScrollTime = null;
       this.columnDragScrollLeft = null;
     },
+    stopRowDragTracking() {
+      document.removeEventListener("pointermove", this.onRowPointerMove);
+      document.removeEventListener("mousemove", this.onRowPointerMove);
+      document.removeEventListener("touchmove", this.onRowPointerMove);
+    },
     toTable(value) {
       let table = Array.isArray(value)
         ? value.filter(row => Array.isArray(row)).map(row => row.map(cell => cell ?? ""))
@@ -860,6 +957,30 @@ export default {
         this.visibleColumnCapacity = columnCapacity(scroll.clientWidth, fixedWidth);
         this.hasHorizontalScroll = scroll.scrollWidth > scroll.clientWidth;
       }
+    },
+    updateRowGhost() {
+      if (!this.draggedRow) {
+        return;
+      }
+
+      const rowRect = this.draggedRow.getBoundingClientRect();
+      const scrollRect = this.$refs.tableScroll.getBoundingClientRect();
+      const tableRect = this.$refs.table.getBoundingClientRect();
+      const borderWidth = Number.parseFloat(getComputedStyle(this.draggedRow.cells[0]).borderBottomWidth);
+      const left = Math.max(rowRect.left, scrollRect.left);
+      const right = Math.min(rowRect.right, scrollRect.right);
+
+      if (right <= left) {
+        this.rowGhostStyle = null;
+        return;
+      }
+
+      this.rowGhostStyle = {
+        top: `${rowRect.top - tableRect.top}px`,
+        left: `${left - tableRect.left}px`,
+        width: `${right - left}px`,
+        height: `${rowRect.height - borderWidth}px`,
+      };
     },
   },
 };

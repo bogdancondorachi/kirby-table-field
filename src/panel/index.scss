@@ -112,12 +112,22 @@
       }
       tr.k-table-row-ghost {
         position: relative;
+        outline: none;
         border-radius: 0;
         z-index: 3;
+        td {
+          background: linear-gradient(var(--table-color-hover), var(--table-color-hover)),
+            var(--table-color-back) !important;
+        }
+        .k-table-index-column .k-table-index {
+          display: none;
+        }
+        .k-table-index-column .k-sort-handle {
+          display: flex;
+        }
       }
-      tr:has(.k-options-dropdown > dialog) {
+      tr:not(.k-table-row-ghost):has(.k-options-dropdown > dialog) {
         position: relative;
-        outline: var(--outline);
         z-index: 3;
       }
       .k-table-index-column {
@@ -222,7 +232,9 @@
 }
 
 :root:has(.k-table-field thead th.k-table-row-ghost),
-:root:has(.k-table-field thead th.k-table-row-ghost) * {
+:root:has(.k-table-field thead th.k-table-row-ghost) *,
+:root:has(.k-table-field tbody tr.k-table-row-ghost),
+:root:has(.k-table-field tbody tr.k-table-row-ghost) * {
   cursor: grabbing !important;
 }
 
@@ -238,6 +250,14 @@
   position: absolute;
   outline: var(--outline);
   border-radius: var(--rounded);
+}
+
+.k-table-row-ghost-outline {
+  position: absolute;
+  outline: var(--outline);
+  border-radius: var(--rounded);
+  pointer-events: none;
+  z-index: 4;
 }
 
 .k-block-type-table {
