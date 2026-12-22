@@ -1,5 +1,29 @@
 const columnScrollSensitivity = 30;
 
+export function addDragPointerListeners(handler) {
+  document.addEventListener("pointermove", handler);
+  document.addEventListener("mousemove", handler);
+  document.addEventListener("touchmove", handler, { passive: true });
+}
+
+export function removeDragPointerListeners(handler) {
+  document.removeEventListener("pointermove", handler);
+  document.removeEventListener("mousemove", handler);
+  document.removeEventListener("touchmove", handler);
+}
+
+export function sortableIndices(oldIndex, newIndex, count, offset) {
+  const maxIndex = count - 1;
+  const from = Math.max(0, Math.min(oldIndex - offset, maxIndex));
+  const to = Math.max(0, Math.min(newIndex - offset, maxIndex));
+
+  if (from === to) {
+    return null;
+  }
+
+  return { from, to };
+}
+
 export function columnAutoScrollDirection(pointer, rect) {
   const inside = pointer.x >= rect.left && pointer.x <= rect.right
     && pointer.y >= rect.top && pointer.y <= rect.bottom;
@@ -79,34 +103,4 @@ export function moveDraggedColumnAtX(column, x, direction) {
     ? target.nextElementSibling
     : target);
   return Array.from(row.children).indexOf(column);
-}
-
-export function moveDraggedRowAtY(row, y, previousY) {
-  const body = row.parentNode;
-  const rows = Array.from(body.children)
-    .filter(item => item.matches(".k-table-sortable-row")
-      && !item.classList.contains("k-table-row-fallback"));
-  const first = rows[0];
-  const last = rows[rows.length - 1];
-  const target = y < first.getBoundingClientRect().top
-    ? first
-    : y > last.getBoundingClientRect().bottom
-      ? last
-      : rows.find((item) => {
-          const rect = item.getBoundingClientRect();
-          return y >= rect.top && y < rect.bottom;
-        });
-  const currentIndex = rows.indexOf(row);
-  const targetIndex = rows.indexOf(target);
-
-  if (targetIndex === -1 || targetIndex === currentIndex
-    || (targetIndex > currentIndex && y < previousY)
-    || (targetIndex < currentIndex && y > previousY)) {
-    return false;
-  }
-
-  body.insertBefore(row, targetIndex > currentIndex
-    ? target.nextElementSibling
-    : target);
-  return true;
 }
