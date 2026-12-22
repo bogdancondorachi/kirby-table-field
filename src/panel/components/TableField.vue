@@ -223,8 +223,22 @@ import {
   normalizeTable,
   removeColumn,
 } from "../tableData.js";
+import {
+  collectDraggedCells,
+  columnAutoScrollDirection,
+  columnScrollEdgeX,
+  moveDraggedCells,
+  moveDraggedColumnAtX,
+  moveDraggedRowAtY,
+  restoreDraggedCells,
+} from "../tableDrag.js";
+import {
+  columnDragBounds,
+  columnGhostStyle,
+  focusOutlineStyles,
+  rowGhostStyle,
+} from "../tableGeometry.js";
 
-const columnScrollSensitivity = 30;
 const columnScrollSpeed = 13;
 
 export default {
@@ -656,10 +670,7 @@ export default {
       const { oldIndex: rawOldIndex, newIndex: rawNewIndex } = event;
 
       this.$nextTick(this.updateFocusOutline);
-      this.draggedCells.forEach(({ cell, nextSibling }) => {
-        cell.parentNode.insertBefore(cell, nextSibling);
-        cell.classList.remove("k-table-column-ghost");
-      });
+      restoreDraggedCells(this.draggedCells);
       this.draggedCells = [];
 
       if (type === "column" && event.item) {
@@ -719,16 +730,7 @@ export default {
       const firstColumn = this.hasIndexColumn ? 1 : 0;
       const newIndex = Math.max(firstColumn, Math.min(event.newIndex, firstColumn + this.columns.length - 1));
 
-      this.draggedCells.forEach(({ cell }) => {
-        const row = cell.parentNode;
-        const target = row.children[newIndex];
-        const currentIndex = Array.from(row.children).indexOf(cell);
-
-        row.insertBefore(cell, currentIndex < newIndex
-          ? target.nextSibling
-          : target);
-      });
-
+      moveDraggedCells(this.draggedCells, newIndex);
       this.updateColumnGhost(event.item);
     },
     onColumnPointerMove(event) {
@@ -750,7 +752,7 @@ export default {
       this.dragPointerX = pointer.clientX;
       const row = this.draggedColumn.parentNode;
       const rowRect = this.draggedColumn.getBoundingClientRect();
-      const bounds = this.columnDragBounds(row);
+      const bounds = columnDragBounds(this.$refs.tableScroll, row);
 
       if (previousX === null || pointer.clientX === previousX
         || (pointer.clientY >= rowRect.top && pointer.clientY <= rowRect.bottom)
@@ -761,34 +763,17 @@ export default {
       this.moveColumnAtX(pointer.clientX, Math.sign(pointer.clientX - previousX));
     },
     moveColumnAtX(x, direction) {
-      const row = this.draggedColumn.parentNode;
-      const columns = Array.from(row.querySelectorAll(".k-table-header"));
-      const target = columns.find((column) => {
-        const rect = column.getBoundingClientRect();
-        return x >= rect.left && x < rect.right;
-      });
-      const currentIndex = columns.indexOf(this.draggedColumn);
-      const targetIndex = columns.indexOf(target);
-
-      if (targetIndex === -1 || targetIndex === currentIndex
-        || (targetIndex > currentIndex && direction < 0)
-        || (targetIndex < currentIndex && direction > 0)) {
-        return;
+      const newIndex = moveDraggedColumnAtX(this.draggedColumn, x, direction);
+      if (newIndex !== null) {
+        this.onColumnDragChange({ item: this.draggedColumn, newIndex });
       }
-
-      row.insertBefore(this.draggedColumn, targetIndex > currentIndex
-        ? target.nextElementSibling
-        : target);
-      const newIndex = Array.from(row.children).indexOf(this.draggedColumn);
-      this.onColumnDragChange({ item: this.draggedColumn, newIndex });
     },
     moveColumnAtScrollEdge(pointer, direction, bounds) {
-      if (bounds.right <= bounds.left) {
+      const x = columnScrollEdgeX(pointer.x, bounds);
+      if (x === null) {
         return;
       }
 
-      const padding = Math.min(0.5, (bounds.right - bounds.left) / 2);
-      const x = Math.max(bounds.left + padding, Math.min(pointer.x, bounds.right - padding));
       this.moveColumnAtX(x, direction);
     },
     onColumnAutoScroll(time) {
@@ -800,19 +785,12 @@ export default {
         return;
       }
 
-      const rect = scroll.getBoundingClientRect();
-      const inside = pointer.x >= rect.left && pointer.x <= rect.right
-        && pointer.y >= rect.top && pointer.y <= rect.bottom;
-      const nearLeft = pointer.x < rect.left + columnScrollSensitivity;
-      const nearRight = pointer.x > rect.right - columnScrollSensitivity;
-      if (inside || (!nearLeft && !nearRight)) {
+      const direction = columnAutoScrollDirection(pointer, scroll.getBoundingClientRect());
+      if (direction === null) {
         this.columnAutoScrollTime = null;
         return;
       }
 
-      const direction = nearLeft && nearRight
-        ? (pointer.x < (rect.left + rect.right) / 2 ? -1 : 1)
-        : (nearLeft ? -1 : 1);
       const elapsed = this.columnAutoScrollTime === null
         ? 16
         : Math.min(time - this.columnAutoScrollTime, 50);
@@ -824,7 +802,7 @@ export default {
         return;
       }
 
-      const bounds = this.columnDragBounds(this.draggedColumn.parentNode);
+      const bounds = columnDragBounds(this.$refs.tableScroll, this.draggedColumn.parentNode);
       this.moveColumnAtScrollEdge(pointer, direction, bounds);
       this.columnAutoScrollFrame = requestAnimationFrame(this.onColumnAutoScroll);
     },
@@ -836,7 +814,7 @@ export default {
         this.columnDragScrollLeft = scroll.scrollLeft;
         const pointer = this.columnAutoScrollPointer;
         const rect = scroll.getBoundingClientRect();
-        const bounds = this.columnDragBounds(this.draggedColumn.parentNode);
+        const bounds = columnDragBounds(this.$refs.tableScroll, this.draggedColumn.parentNode);
 
         if (direction && pointer
           && pointer.x >= rect.left && pointer.x <= rect.right
@@ -890,32 +868,9 @@ export default {
         return;
       }
 
-      const rows = Array.from(body.children)
-        .filter(row => row.matches(".k-table-sortable-row")
-          && !row.classList.contains("k-table-row-fallback"));
-      const first = rows[0];
-      const last = rows[rows.length - 1];
-      const target = pointer.clientY < first.getBoundingClientRect().top
-        ? first
-        : pointer.clientY > last.getBoundingClientRect().bottom
-          ? last
-          : rows.find((row) => {
-              const rect = row.getBoundingClientRect();
-              return pointer.clientY >= rect.top && pointer.clientY < rect.bottom;
-            });
-      const currentIndex = rows.indexOf(this.draggedRow);
-      const targetIndex = rows.indexOf(target);
-
-      if (targetIndex === -1 || targetIndex === currentIndex
-        || (targetIndex > currentIndex && pointer.clientY < previousY)
-        || (targetIndex < currentIndex && pointer.clientY > previousY)) {
-        return;
+      if (moveDraggedRowAtY(this.draggedRow, pointer.clientY, previousY)) {
+        this.onRowDragChange();
       }
-
-      body.insertBefore(this.draggedRow, targetIndex > currentIndex
-        ? target.nextElementSibling
-        : target);
-      this.onRowDragChange();
     },
     onTableResize() {
       this.updateHorizontalScroll();
@@ -958,13 +913,7 @@ export default {
         document.addEventListener("pointermove", this.onColumnPointerMove);
         document.addEventListener("mousemove", this.onColumnPointerMove);
         document.addEventListener("touchmove", this.onColumnPointerMove, { passive: true });
-        this.draggedCells = Array.from(table.tBodies[0].rows)
-          .map(row => row.children[event.oldIndex])
-          .filter(cell => cell?.classList.contains("k-table-cell"))
-          .map((cell) => {
-            cell.classList.add("k-table-column-ghost");
-            return { cell, nextSibling: cell.nextSibling };
-          });
+        this.draggedCells = collectDraggedCells(table, event.oldIndex);
 
         if (this.draggedCells.length > 0) {
           event.item.classList.add("k-table-column-dragging");
@@ -981,20 +930,6 @@ export default {
         this.updateRowGhost();
       }
       this.updateFocusOutline();
-    },
-    columnDragBounds(row) {
-      const scrollRect = this.$refs.tableScroll.getBoundingClientRect();
-      const index = row.querySelector(".k-table-index-column");
-      const options = row.querySelector(".k-table-options-column");
-
-      return {
-        left: index
-          ? Math.max(scrollRect.left, index.getBoundingClientRect().right)
-          : scrollRect.left,
-        right: options
-          ? Math.min(scrollRect.right, options.getBoundingClientRect().left)
-          : scrollRect.right,
-      };
     },
     onImportFile(event) {
       const file = event.target.files?.[0];
@@ -1101,24 +1036,7 @@ export default {
     updateColumnGhost(header) {
       if (this.draggedCells.length > 0) {
         const lastCell = this.draggedCells[this.draggedCells.length - 1].cell;
-        const headerRect = header.getBoundingClientRect();
-        const tableRect = this.$refs.table.getBoundingClientRect();
-        const bounds = this.columnDragBounds(header.parentNode);
-        const borderWidth = Number.parseFloat(getComputedStyle(header).borderLeftWidth);
-        const left = Math.max(headerRect.left + borderWidth, bounds.left);
-        const right = Math.min(headerRect.right, bounds.right);
-
-        if (right <= left) {
-          this.columnGhostStyle = null;
-          return;
-        }
-
-        this.columnGhostStyle = {
-          top: `${headerRect.top - tableRect.top}px`,
-          left: `${left - tableRect.left}px`,
-          width: `${right - left}px`,
-          height: `${lastCell.getBoundingClientRect().bottom - headerRect.top}px`,
-        };
+        this.columnGhostStyle = columnGhostStyle(this.$refs.table, this.$refs.tableScroll, header, lastCell);
       }
     },
     updateFocusOutline() {
@@ -1130,29 +1048,15 @@ export default {
         return;
       }
 
-      const cellRect = cell.getBoundingClientRect();
-      const tableRect = this.$refs.table.getBoundingClientRect();
-      const cellStyle = getComputedStyle(cell);
-      const bottom = cellRect.bottom - Number.parseFloat(cellStyle.borderBottomWidth);
-      const row = this.$refs.tableScroll.querySelector("thead tr");
-      const bounds = this.columnDragBounds(row);
-      const left = Math.max(cellRect.left + Number.parseFloat(cellStyle.borderLeftWidth), bounds.left);
-      const right = Math.min(cellRect.right, bounds.right);
+      const styles = focusOutlineStyles(this.$refs.table, this.$refs.tableScroll, cell);
 
-      if (right <= left) {
+      if (!styles) {
         this.focusOutlineStyle = null;
         return;
       }
 
-      this.focusClipStyle = {
-        clipPath: `inset(-2px ${tableRect.right - bounds.right - 2}px -2px ${bounds.left - tableRect.left - 2}px)`,
-      };
-      this.focusOutlineStyle = {
-        top: `${cellRect.top - tableRect.top}px`,
-        left: `${left - tableRect.left}px`,
-        width: `${right - left}px`,
-        height: `${bottom - cellRect.top}px`,
-      };
+      this.focusClipStyle = styles.clip;
+      this.focusOutlineStyle = styles.outline;
     },
     updateHorizontalScroll() {
       const scroll = this.$refs.tableScroll;
@@ -1170,24 +1074,7 @@ export default {
         return;
       }
 
-      const rowRect = this.draggedRow.getBoundingClientRect();
-      const scrollRect = this.$refs.tableScroll.getBoundingClientRect();
-      const tableRect = this.$refs.table.getBoundingClientRect();
-      const borderWidth = Number.parseFloat(getComputedStyle(this.draggedRow.cells[0]).borderBottomWidth);
-      const left = Math.max(rowRect.left, scrollRect.left);
-      const right = Math.min(rowRect.right, scrollRect.right);
-
-      if (right <= left) {
-        this.rowGhostStyle = null;
-        return;
-      }
-
-      this.rowGhostStyle = {
-        top: `${rowRect.top - tableRect.top}px`,
-        left: `${left - tableRect.left}px`,
-        width: `${right - left}px`,
-        height: `${rowRect.height - borderWidth}px`,
-      };
+      this.rowGhostStyle = rowGhostStyle(this.$refs.table, this.$refs.tableScroll, this.draggedRow);
     },
   },
 };
