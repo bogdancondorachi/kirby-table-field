@@ -31,8 +31,21 @@
     </template>
 
     <div ref="table" :aria-disabled="disabled" class="k-table">
-      <div ref="tableScroll" class="k-table-scroll" @scroll="onColumnScroll">
-        <table :data-disabled="disabled" :data-indexed="hasIndexColumn">
+      <div
+        ref="tableScroll"
+        class="k-table-scroll"
+        :class="{ 'k-table-has-horizontal-scroll': hasHorizontalScroll }"
+        @scroll="onColumnScroll"
+      >
+        <table
+          :data-disabled="disabled"
+          :data-indexed="hasIndexColumn"
+          :style="{
+            '--table-column-count': columns.length,
+            '--table-column-capacity': visibleColumnCapacity,
+            '--table-fixed-column-count': Number(hasIndexColumn) + Number(hasOptions),
+          }"
+        >
           <!-- Header Row -->
           <thead>
             <k-draggable
@@ -180,6 +193,8 @@
 </template>
 
 <script>
+import { columnCapacity } from "../columns.js";
+
 export default {
   extends: "k-field",
   props: {
@@ -222,12 +237,15 @@ export default {
   data() {
     return {
       columnGhostStyle: null,
+      visibleColumnCapacity: 1,
       dragNextSibling: null,
       dragPointerX: null,
       draggedColumn: null,
       draggedCells: [],
       emptyColumnCount: this.minColumns,
+      hasHorizontalScroll: false,
       table: this.toTable(this.value),
+      tableResizeObserver: null,
     };
   },
   computed: {
@@ -375,10 +393,18 @@ export default {
         }
 
         this.table = table;
+        this.$nextTick(this.updateHorizontalScroll);
       }
     },
   },
+  mounted() {
+    this.tableResizeObserver = new ResizeObserver(this.updateHorizontalScroll);
+    this.tableResizeObserver.observe(this.$refs.tableScroll);
+    this.tableResizeObserver.observe(this.$refs.tableScroll.querySelector("table"));
+    this.updateHorizontalScroll();
+  },
   beforeUnmount() {
+    this.tableResizeObserver.disconnect();
     this.stopColumnDragTracking();
   },
   methods: {
@@ -583,6 +609,7 @@ export default {
       this.onColumnDragChange({ item: this.draggedColumn, newIndex });
     },
     onColumnScroll() {
+      this.updateHorizontalScroll();
       if (this.draggedColumn) {
         this.updateColumnGhost(this.draggedColumn);
       }
@@ -710,6 +737,7 @@ export default {
     },
     update() {
       this.$emit("input", this.table.map(row => [...row]));
+      this.$nextTick(this.updateHorizontalScroll);
     },
     updateCell(rowIndex, columnIndex, value) {
       this.table[rowIndex][columnIndex] = value;
@@ -736,6 +764,17 @@ export default {
           width: `${right - left}px`,
           height: `${lastCell.getBoundingClientRect().bottom - headerRect.top}px`,
         };
+      }
+    },
+    updateHorizontalScroll() {
+      const scroll = this.$refs.tableScroll;
+      if (scroll) {
+        const index = scroll.querySelector("thead .k-table-index-column");
+        const options = scroll.querySelector("thead .k-table-options-column");
+        const fixedWidth = (index?.getBoundingClientRect().width ?? 0)
+          + (options?.getBoundingClientRect().width ?? 0);
+        this.visibleColumnCapacity = columnCapacity(scroll.clientWidth, fixedWidth);
+        this.hasHorizontalScroll = scroll.scrollWidth > scroll.clientWidth;
       }
     },
   },

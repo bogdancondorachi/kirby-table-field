@@ -6,8 +6,13 @@
     @open="open"
     @update="update"
   >
-    <div class="k-table">
-      <table>
+    <div ref="table" class="k-table">
+      <table
+        :style="{
+          '--table-column-count': columns.length,
+          '--table-column-capacity': visibleColumnCapacity,
+        }"
+      >
         <thead>
           <tr>
             <th
@@ -63,7 +68,15 @@
 </template>
 
 <script>
+import { columnCapacity } from "../columns.js";
+
 export default {
+  data() {
+    return {
+      visibleColumnCapacity: 1,
+      tableResizeObserver: null,
+    };
+  },
   computed: {
     captionMarks() {
       return this.field("caption", { marks: true }).marks;
@@ -114,7 +127,18 @@ export default {
       return this.field("table", {});
     },
   },
+  mounted() {
+    this.tableResizeObserver = new ResizeObserver(this.updateColumnCapacity);
+    this.tableResizeObserver.observe(this.$refs.table);
+    this.updateColumnCapacity();
+  },
+  beforeUnmount() {
+    this.tableResizeObserver.disconnect();
+  },
   methods: {
+    updateColumnCapacity() {
+      this.visibleColumnCapacity = columnCapacity(this.$refs.table.clientWidth);
+    },
     updateCell(rowIndex, columnIndex, value) {
       const table = this.table.map(row => [...row]);
       table[rowIndex][columnIndex] = value;
