@@ -215,6 +215,56 @@ test("hides move actions when sorting is disabled", async ({ page }) => {
   }
 });
 
+for (const [type, focusedTarget] of [
+  ["column", "header"],
+  ["column", "cell"],
+  ["row", "header"],
+  ["row", "cell"],
+]) {
+  test(`clears ${focusedTarget} focus when dragging a ${type}`, async ({ page }) => {
+    await page.goto("/panel/pages/example");
+
+    const field = page.locator(".k-table-field");
+    const headers = field.locator("thead .k-table-header");
+    const rows = field.locator("tbody tr");
+    const focused = focusedTarget === "header"
+      ? headers.nth(1).locator("input")
+      : rows.nth(1).locator(".k-table-cell [contenteditable=true]").first();
+    const dragged = type === "column"
+      ? headers.first()
+      : rows.first();
+    const handle = dragged.locator(".k-table-sort-handle");
+
+    await waitForSortable(page, type === "column"
+      ? ".k-table-field thead tr.k-draggable"
+      : ".k-table-field tbody.k-draggable");
+    await dragged.hover();
+    await handle.hover();
+    await focused.focus();
+    await expect(focused).toBeFocused();
+    await expect(field.locator(".k-table-focus-outline")).toBeVisible();
+
+    const start = await handle.boundingBox();
+    expect(start).not.toBeNull();
+    const x = start.x + start.width / 2;
+    const y = start.y + start.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await expect(focused).toBeFocused();
+    const endX = type === "column"
+      ? x + 15
+      : x;
+    const endY = type === "row"
+      ? y + 15
+      : y;
+    await page.mouse.move(endX, endY, { steps: 5 });
+    await expect(field.locator(`.k-table-${type}-ghost-outline`)).toBeVisible();
+    await expect(focused).not.toBeFocused();
+    await expect(field.locator(".k-table-focus-outline")).toHaveCount(0);
+    await page.mouse.up();
+  });
+}
+
 test("moves a column and its cells across a Panel reload", async ({ page }) => {
   await page.goto("/panel/pages/example");
 

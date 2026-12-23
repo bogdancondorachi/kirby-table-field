@@ -684,6 +684,11 @@ export default {
       downloadCsv(this.table, this.name);
     },
     onDragStart(event, type) {
+      const activeElement = document.activeElement;
+      if (activeElement instanceof HTMLElement && this.focusedCell?.contains(activeElement)) {
+        activeElement.blur();
+      }
+
       this.dragNextSibling = event.item.nextSibling;
 
       if (type === "column") {
