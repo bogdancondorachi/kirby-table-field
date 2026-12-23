@@ -32,5 +32,11 @@
     },
     "kirby-cms-path": false,
     "installer-name": "table-field"
+  },
+  "require-dev": {
+    "phpunit/phpunit": "^12.5"
+  },
+  "scripts": {
+    "test": "phpunit --bootstrap vendor/autoload.php tests/php"
   }
 }
