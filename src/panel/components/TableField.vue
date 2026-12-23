@@ -17,6 +17,7 @@
           @click="add('column')"
         />
         <k-button
+          :title="$t('options')"
           icon="dots"
           size="xs"
           variant="filled"

@@ -57,6 +57,22 @@ test("saves table edits across a Panel reload", async ({ page }) => {
   await expect(cell).toContainText("Updated value");
 });
 
+test("opens and closes table options with the keyboard", async ({ page }) => {
+  await page.goto("/panel/pages/example");
+
+  const field = page.locator(".k-table-field");
+  const options = field.locator(".k-button-group").getByRole("button", { name: "Options", exact: true });
+  const menu = page.locator("dialog.k-dropdown-content").filter({ hasText: "Import CSV" });
+
+  await field.getByRole("button", { name: "Column", exact: true }).focus();
+  await page.keyboard.press("Tab");
+  await expect(options).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(menu).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+});
+
 test("moves a column and its cells across a Panel reload", async ({ page }) => {
   await page.goto("/panel/pages/example");
 
@@ -152,7 +168,7 @@ test("imports and exports CSV across a Panel reload", async ({ page }) => {
   await page.goto("/panel/pages/example");
 
   const field = page.locator(".k-table-field");
-  const options = field.locator(".k-button-group > .k-button:has(svg[data-type=\"dots\"])");
+  const options = field.locator(".k-button-group").getByRole("button", { name: "Options", exact: true });
   const headers = field.locator("thead .k-table-header input");
   const rows = field.locator("tbody tr");
   const firstRow = rows.nth(0).locator(".k-table-cell [contenteditable=true]");
