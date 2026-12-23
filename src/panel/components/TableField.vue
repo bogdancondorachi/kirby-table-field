@@ -115,6 +115,8 @@
         @click="add('row')"
       />
     </footer>
+
+    <span class="sr-only" role="status" aria-atomic="true">{{ moveAnnouncement }}</span>
   </k-field>
 </template>
 
@@ -219,6 +221,7 @@ export default {
       focusedCell: null,
       focusOutlineStyle: null,
       hasHorizontalScroll: false,
+      moveAnnouncement: "",
       rowDrag: createRowDragController({
         getRow: () => this.draggedRow,
         getScroll: () => this.$refs.tableScroll,
@@ -232,6 +235,9 @@ export default {
   computed: {
     canImport() {
       return this.import;
+    },
+    canReorder() {
+      return !this.disabled && this.sortable;
     },
     colspan() {
       let span = this.columns.length;
@@ -267,7 +273,7 @@ export default {
       return !this.disabled && this.rows.length !== 0;
     },
     isSortable() {
-      return !this.disabled && this.index !== false && this.sortable;
+      return this.canReorder && this.index !== false;
     },
     rowOffset() {
       return this.hasHeaders === true
@@ -300,7 +306,24 @@ export default {
       };
     },
     columnOptions() {
-      return [
+      return index => [
+        ...(this.canReorder
+          ? [
+              {
+                disabled: index === 0 || this.table.length === 0,
+                icon: "angle-left",
+                text: this.$t("field.table.move.left"),
+                click: "moveLeft",
+              },
+              {
+                disabled: index === this.columns.length - 1 || this.table.length === 0,
+                icon: "angle-right",
+                text: this.$t("field.table.move.right"),
+                click: "moveRight",
+              },
+              "-",
+            ]
+          : []),
         {
           disabled: this.columns.length >= this.maxColumns,
           icon: "angle-left",
@@ -335,7 +358,24 @@ export default {
       ];
     },
     rowOptions() {
-      return [
+      return index => [
+        ...(this.canReorder
+          ? [
+              {
+                disabled: index === 0,
+                icon: "angle-up",
+                text: this.$t("field.table.move.up"),
+                click: "moveUp",
+              },
+              {
+                disabled: index === this.rows.length - 1,
+                icon: "angle-down",
+                text: this.$t("field.table.move.down"),
+                click: "moveDown",
+              },
+              "-",
+            ]
+          : []),
         {
           icon: "angle-up",
           text: this.$t("insert.before"),
@@ -429,6 +469,14 @@ export default {
   methods: {
     itemOption(type, option, index) {
       switch (option) {
+        case "moveLeft":
+        case "moveUp":
+          this.move(type, index, -1);
+          break;
+        case "moveRight":
+        case "moveDown":
+          this.move(type, index, 1);
+          break;
         case "insertBefore":
           this.insert(type, index, "before");
           break;
@@ -445,6 +493,32 @@ export default {
           this.remove(type, index);
           break;
       }
+    },
+    move(type, index, direction) {
+      const count = type === "column"
+        ? this.columns.length
+        : this.rows.length;
+      const target = index + direction;
+
+      if (!this.canReorder || index < 0 || index >= count || target < 0 || target >= count || this.table.length === 0) {
+        throw new RangeError("Cannot move this table item.");
+      }
+
+      if (type === "column") {
+        moveColumn(this.table, index, target);
+      } else {
+        moveRow(this.table, index + this.rowOffset, target + this.rowOffset);
+      }
+
+      this.moveAnnouncement = this.$t(`field.table.moved.${type}`, { position: target + 1, total: count });
+      this.update();
+      this.$nextTick(() => {
+        const selector = type === "column"
+          ? "thead .k-table-header"
+          : "tbody tr";
+        const item = this.$refs.table?.querySelectorAll(selector)[target];
+        item?.querySelector(".k-options-dropdown-toggle")?.focus();
+      });
     },
     add(type) {
       if (type === "column") {

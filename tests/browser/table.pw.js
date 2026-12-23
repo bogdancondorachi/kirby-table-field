@@ -33,8 +33,24 @@ async function waitForSortable(page, selector) {
     }
 
     const { default: Sortable } = await import(resource.name);
-    return Boolean(Sortable.get(element));
+    const sortable = Sortable.get(element);
+    return Boolean(sortable && sortable.option("disabled") === false);
   }, selector);
+}
+
+async function moveWithKeyboard(page, toggle, action, disabledAction) {
+  await toggle.focus();
+  await expect(toggle).toBeFocused();
+  await page.keyboard.press("Enter");
+
+  const menu = page.locator("dialog.k-dropdown-content[open]");
+  await expect(menu).toBeVisible();
+  if (disabledAction) {
+    await expect(menu.getByRole("button", { name: disabledAction, exact: true })).toBeDisabled();
+  }
+  const button = menu.getByRole("button", { name: action, exact: true });
+  await button.focus();
+  await page.keyboard.press("Enter");
 }
 
 test("saves table edits across a Panel reload", async ({ page }) => {
@@ -73,6 +89,132 @@ test("opens and closes table options with the keyboard", async ({ page }) => {
   await expect(menu).toBeHidden();
 });
 
+test("centers the row button with the configured footer spacing", async ({ page }) => {
+  await page.goto("/panel/pages/example");
+
+  const field = page.locator(".k-table-field");
+  const footer = field.locator("footer");
+  await field.evaluate(element => element.style.setProperty("--spacing-3", "17px"));
+
+  await expect(footer).toHaveCSS("display", "flex");
+  await expect(footer).toHaveCSS("justify-content", "center");
+  await expect(footer).toHaveCSS("margin-top", "17px");
+});
+
+test("reorders columns and rows using their keyboard menus", async ({ page }) => {
+  await page.goto("/panel/pages/example");
+
+  const field = page.locator(".k-table-field");
+  const headers = field.locator("thead .k-table-header");
+  const inputs = headers.locator("input");
+  const rows = field.locator("tbody tr");
+  const cells = index => rows.nth(index).locator(".k-table-cell [contenteditable=true]");
+  const columnToggle = index => headers.nth(index).getByRole("button", { name: "Options", exact: true });
+  const rowToggle = index => rows.nth(index).getByRole("button", { name: "Options", exact: true });
+  const status = field.getByRole("status");
+
+  await moveWithKeyboard(page, columnToggle(0), "Move right", "Move left");
+  await expect(inputs.nth(0)).toHaveValue("Description");
+  await expect(cells(0)).toHaveText(["Details", "First"]);
+  await expect(status).toHaveText("Column moved to position 2 of 2.");
+  await expect(columnToggle(1)).toBeFocused();
+  await moveWithKeyboard(page, columnToggle(1), "Move left", "Move right");
+  await expect(inputs.nth(0)).toHaveValue("Name");
+  await expect(columnToggle(0)).toBeFocused();
+  await moveWithKeyboard(page, columnToggle(0), "Move right");
+
+  await moveWithKeyboard(page, rowToggle(0), "Move down", "Move up");
+  await expect(cells(0)).toHaveText(["More details", "Second"]);
+  await expect(status).toHaveText("Row moved to position 2 of 2.");
+  await expect(rowToggle(1)).toBeFocused();
+  await moveWithKeyboard(page, rowToggle(1), "Move up", "Move down");
+  await expect(cells(0)).toHaveText(["Details", "First"]);
+  await expect(rowToggle(0)).toBeFocused();
+  await moveWithKeyboard(page, rowToggle(0), "Move down");
+
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
+  await page.reload();
+
+  await expect(inputs.nth(0)).toHaveValue("Description");
+  await expect(inputs.nth(1)).toHaveValue("Name");
+  await expect(cells(0)).toHaveText(["More details", "Second"]);
+  await expect(cells(1)).toHaveText(["Details", "First"]);
+});
+
+test("reorders data rows and columns without headers", async ({ page }) => {
+  await page.goto("/panel/pages/headerless");
+
+  const field = page.locator(".k-table-field");
+  const headers = field.locator("thead .k-table-header");
+  const rows = field.locator("tbody tr");
+  const cells = index => rows.nth(index).locator(".k-table-cell [contenteditable=true]");
+
+  await expect(rows).toHaveCount(3);
+  await moveWithKeyboard(page, rows.nth(0).getByRole("button", { name: "Options", exact: true }), "Move down", "Move up");
+  await expect(cells(0)).toHaveText(["First", "Details"]);
+  await expect(cells(1)).toHaveText(["Name", "Description"]);
+  await moveWithKeyboard(page, headers.nth(0).getByRole("button", { name: "Options", exact: true }), "Move right", "Move left");
+  await expect(cells(0)).toHaveText(["Details", "First"]);
+  await expect(cells(1)).toHaveText(["Description", "Name"]);
+  await expect(cells(2)).toHaveText(["More details", "Second"]);
+
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
+  await page.reload();
+  await expect(cells(0)).toHaveText(["Details", "First"]);
+  await expect(cells(1)).toHaveText(["Description", "Name"]);
+  await expect(cells(2)).toHaveText(["More details", "Second"]);
+});
+
+test("reorders with menus when the index is hidden", async ({ page }) => {
+  await page.goto("/panel/pages/noindex");
+
+  const field = page.locator(".k-table-field");
+  const headers = field.locator("thead .k-table-header");
+  const inputs = headers.locator("input");
+  const rows = field.locator("tbody tr");
+  const cells = index => rows.nth(index).locator(".k-table-cell [contenteditable=true]");
+
+  await expect(field.locator(".k-table-index-column")).toHaveCount(0);
+  await expect(field.locator(".k-table-sort-handle")).toHaveCount(0);
+  await moveWithKeyboard(page, headers.nth(0).getByRole("button", { name: "Options", exact: true }), "Move right", "Move left");
+  await expect(inputs.nth(0)).toHaveValue("Description");
+  await expect(cells(0)).toHaveText(["Details", "First"]);
+  await moveWithKeyboard(page, rows.nth(0).getByRole("button", { name: "Options", exact: true }), "Move down", "Move up");
+  await expect(cells(0)).toHaveText(["More details", "Second"]);
+
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
+  await page.reload();
+  await expect(inputs.nth(0)).toHaveValue("Description");
+  await expect(inputs.nth(1)).toHaveValue("Name");
+  await expect(cells(0)).toHaveText(["More details", "Second"]);
+  await expect(cells(1)).toHaveText(["Details", "First"]);
+});
+
+test("hides move actions when sorting is disabled", async ({ page }) => {
+  for (const name of ["unsortable", "noindex-unsortable"]) {
+    await page.goto(`/panel/pages/${name}`);
+
+    const field = page.locator(".k-table-field");
+    const toggles = [
+      field.locator("thead .k-table-header").first().getByRole("button", { name: "Options", exact: true }),
+      field.locator("tbody tr").first().getByRole("button", { name: "Options", exact: true }),
+    ];
+
+    for (const toggle of toggles) {
+      await toggle.focus();
+      await page.keyboard.press("Enter");
+      const menu = page.locator("dialog.k-dropdown-content[open]");
+      await expect(menu).toBeVisible();
+      await expect(menu.getByRole("button", { name: /^Move (left|right|up|down)$/ })).toHaveCount(0);
+      await page.keyboard.press("Escape");
+      await expect(menu).toBeHidden();
+    }
+  }
+});
+
 test("moves a column and its cells across a Panel reload", async ({ page }) => {
   await page.goto("/panel/pages/example");
 
@@ -91,6 +233,7 @@ test("moves a column and its cells across a Panel reload", async ({ page }) => {
   await waitForSortable(page, ".k-table-field thead tr.k-draggable");
   const handle = headers.nth(0).locator(".k-table-sort-handle");
   await headers.nth(0).hover();
+  await handle.hover();
   const start = await handle.boundingBox();
   const target = await headers.nth(1).boundingBox();
   expect(start).not.toBeNull();
@@ -103,6 +246,7 @@ test("moves a column and its cells across a Panel reload", async ({ page }) => {
   await page.mouse.move(startX + 15, startY, { steps: 5 });
   await expect(field.locator(".k-table-column-ghost-outline")).toBeVisible();
   await page.mouse.move(target.x + target.width * 0.8, startY, { steps: 20 });
+  await expect(headerInputs.nth(1)).toHaveValue("Name");
   await page.mouse.up();
 
   await expect(headerInputs.nth(0)).toHaveValue("Description");
@@ -138,6 +282,7 @@ test("moves a row across a Panel reload", async ({ page }) => {
   await waitForSortable(page, ".k-table-field tbody.k-draggable");
   const handle = rows.nth(0).locator(".k-table-sort-handle");
   await rows.nth(0).hover();
+  await handle.hover();
   const start = await handle.boundingBox();
   const target = await rows.nth(1).boundingBox();
   expect(start).not.toBeNull();
@@ -150,6 +295,7 @@ test("moves a row across a Panel reload", async ({ page }) => {
   await page.mouse.move(startX, startY + 15, { steps: 5 });
   await expect(field.locator(".k-table-row-ghost-outline")).toBeVisible();
   await page.mouse.move(startX, target.y + target.height * 0.8, { steps: 20 });
+  await expect(secondRow).toHaveText(["First", "Details"]);
   await page.mouse.up();
 
   await expect(firstRow).toHaveText(["Second", "More details"]);

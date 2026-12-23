@@ -1,6 +1,12 @@
 {
   "field.table.column": "Spalte",
   "field.table.row": "Zeile",
+  "field.table.move.left": "Nach links verschieben",
+  "field.table.move.right": "Nach rechts verschieben",
+  "field.table.move.up": "Nach oben verschieben",
+  "field.table.move.down": "Nach unten verschieben",
+  "field.table.moved.column": "Spalte an Position {position} von {total} verschoben.",
+  "field.table.moved.row": "Zeile an Position {position} von {total} verschoben.",
   "field.table.clear": "Inhalt leeren",
   "field.table.export": "CSV exportieren",
   "field.table.import": "CSV importieren",

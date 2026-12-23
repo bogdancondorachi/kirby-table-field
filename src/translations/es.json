@@ -1,6 +1,12 @@
 {
   "field.table.column": "Columna",
   "field.table.row": "Fila",
+  "field.table.move.left": "Mover a la izquierda",
+  "field.table.move.right": "Mover a la derecha",
+  "field.table.move.up": "Mover hacia arriba",
+  "field.table.move.down": "Mover hacia abajo",
+  "field.table.moved.column": "Columna movida a la posición {position} de {total}.",
+  "field.table.moved.row": "Fila movida a la posición {position} de {total}.",
   "field.table.clear": "Borrar contenido",
   "field.table.export": "Exportar CSV",
   "field.table.import": "Importar CSV",

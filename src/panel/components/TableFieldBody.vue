@@ -57,7 +57,7 @@
           class="k-table-options-column"
         >
           <k-options-dropdown
-            :options="rowOptions"
+            :options="rowOptions(rowIndex)"
             @option="$emit('item-option', 'row', $event, rowIndex)"
           />
         </td>
@@ -90,7 +90,7 @@ export default {
       required: true,
     },
     rowOptions: {
-      type: Array,
+      type: Function,
       required: true,
     },
     rows: {

@@ -1,6 +1,12 @@
 {
   "field.table.column": "Column",
   "field.table.row": "Row",
+  "field.table.move.left": "Move left",
+  "field.table.move.right": "Move right",
+  "field.table.move.up": "Move up",
+  "field.table.move.down": "Move down",
+  "field.table.moved.column": "Column moved to position {position} of {total}.",
+  "field.table.moved.row": "Row moved to position {position} of {total}.",
   "field.table.clear": "Clear contents",
   "field.table.export": "Export CSV",
   "field.table.import": "Import CSV",

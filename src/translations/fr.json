@@ -1,6 +1,12 @@
 {
   "field.table.column": "Colonne",
   "field.table.row": "Ligne",
+  "field.table.move.left": "Déplacer vers la gauche",
+  "field.table.move.right": "Déplacer vers la droite",
+  "field.table.move.up": "Déplacer vers le haut",
+  "field.table.move.down": "Déplacer vers le bas",
+  "field.table.moved.column": "Colonne déplacée à la position {position} sur {total}.",
+  "field.table.moved.row": "Ligne déplacée à la position {position} sur {total}.",
   "field.table.clear": "Effacer le contenu",
   "field.table.export": "Exporter CSV",
   "field.table.import": "Importer CSV",

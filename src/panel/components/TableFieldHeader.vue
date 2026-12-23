@@ -40,7 +40,7 @@
 
           <k-options-dropdown
             v-if="!disabled"
-            :options="columnOptions"
+            :options="columnOptions(columnIndex)"
             @option="$emit('item-option', 'column', $event, columnIndex)"
           />
         </k-bar>
@@ -64,7 +64,7 @@ export default {
       required: true,
     },
     columnOptions: {
-      type: Array,
+      type: Function,
       required: true,
     },
     disabled: Boolean,

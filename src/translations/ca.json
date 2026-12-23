@@ -1,6 +1,12 @@
 {
   "field.table.column": "Columna",
   "field.table.row": "Fila",
+  "field.table.move.left": "Mou a l'esquerra",
+  "field.table.move.right": "Mou a la dreta",
+  "field.table.move.up": "Mou amunt",
+  "field.table.move.down": "Mou avall",
+  "field.table.moved.column": "Columna moguda a la posició {position} de {total}.",
+  "field.table.moved.row": "Fila moguda a la posició {position} de {total}.",
   "field.table.clear": "Esborra el contingut",
   "field.table.export": "Exporta CSV",
   "field.table.import": "Importa CSV",

@@ -39,6 +39,44 @@ export default async function setup() {
       "",
     ].join("\n"));
 
+    for (const [name, settings] of [
+      [
+        "headerless",
+        ["headers: false"],
+      ],
+      [
+        "unsortable",
+        ["sortable: false"],
+      ],
+      [
+        "noindex",
+        ["index: false"],
+      ],
+      [
+        "noindex-unsortable",
+        ["index: false", "sortable: false"],
+      ],
+    ]) {
+      mkdirSync(join(root, "content", name), { recursive: true });
+      writeFileSync(join(root, "content", name, `${name}.txt`), [
+        `Title: ${name}`,
+        "",
+        "----",
+        "",
+        "Table: [[\"Name\",\"Description\"],[\"First\",\"Details\"],[\"Second\",\"More details\"]]",
+        "",
+      ].join("\n"));
+      writeFileSync(join(root, "site", "blueprints", "pages", `${name}.yml`), [
+        `title: ${name}`,
+        "fields:",
+        "  table:",
+        "    label: Table",
+        "    type: table",
+        ...settings.map(setting => `    ${setting}`),
+        "",
+      ].join("\n"));
+    }
+
     server = spawn("php", [
       "-S",
       `127.0.0.1:${port}`,
