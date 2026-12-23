@@ -30,12 +30,12 @@ composer require bogdancondorachi/kirby-table-field
 
 ### Git Submodule
 ```bash
-git submodule add https://github.com/bogdancondorachi/kirby-table-field.git site/plugins/table-field
+git submodule add -b main https://github.com/bogdancondorachi/kirby-table-field.git site/plugins/table-field
 ```
 
 ### Manual
 
-[Download](https://api.github.com/repos/bogdancondorachi/kirby-table-field/zipball) and extract the folder to `/site/plugins/table-field`
+Download the source code ZIP for your chosen version from the [releases page](https://github.com/bogdancondorachi/kirby-table-field/releases) and extract the folder to `/site/plugins/table-field`.
 
 ## Field Usage
 
