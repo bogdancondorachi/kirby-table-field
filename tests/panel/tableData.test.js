@@ -9,11 +9,26 @@ test("normalizes uneven rows and null cells to a shared width", () => {
     ["D", "E"],
   ];
 
-  assert.deepEqual(normalizeTable(rows, true, 2), [
+  assert.deepEqual(normalizeTable(rows, 2), [
     ["Header", "", ""],
     ["A", "", "C"],
     ["D", "E", ""],
   ]);
+});
+
+test("keeps an empty table empty rather than creating columns", () => {
+  assert.deepEqual(normalizeTable([], 2), []);
+  assert.deepEqual(normalizeTable([[]], 2), []);
+});
+
+test("pads an existing table to its configured minimum", () => {
+  const rows = [
+    ["Header"],
+  ];
+  const expected = [
+    ["Header", "", ""],
+  ];
+  assert.deepEqual(normalizeTable(rows, 3), expected);
 });
 
 test("moves a column across every row without replacing the rows", () => {

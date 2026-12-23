@@ -39,7 +39,10 @@
       >
     </template>
 
-    <div ref="table" :aria-disabled="disabled" class="k-table">
+    <k-empty v-if="columns.length === 0" icon="table">
+      {{ empty ?? $t('field.table.empty.columns') }}
+    </k-empty>
+    <div v-show="columns.length > 0" ref="table" :aria-disabled="disabled" class="k-table">
       <div
         ref="tableScroll"
         class="k-table-scroll"
@@ -108,6 +111,7 @@
     <!-- Footer -->
     <footer v-if="!disabled">
       <k-button
+        :disabled="columns.length === 0"
         :text="$t('field.table.row')"
         icon="add"
         size="xs"
@@ -130,7 +134,6 @@ import { createRowDragController } from "../table/rowDrag.js";
 import {
   appendColumn,
   clearColumn,
-  createEmptyTable,
   duplicateColumn,
   insertColumn,
   moveColumn,
@@ -190,7 +193,7 @@ export default {
     },
     minColumns: {
       type: Number,
-      default: 2,
+      default: 0,
     },
     sortable: {
       type: Boolean,
@@ -216,7 +219,7 @@ export default {
       draggedColumn: null,
       draggedCells: [],
       draggedRow: null,
-      emptyColumnCount: this.minColumns,
+      emptyColumnCount: 0,
       focusClipStyle: null,
       focusedCell: null,
       focusOutlineStyle: null,
@@ -228,7 +231,7 @@ export default {
         onChange: () => this.onRowDragChange(),
       }),
       rowGhostStyle: null,
-      table: normalizeTable(this.value, this.headers === true, this.minColumns),
+      table: normalizeTable(this.value, this.minColumns),
       tableResizeObserver: null,
     };
   },
@@ -250,7 +253,7 @@ export default {
     },
     columns() {
       if (this.hasHeaders === true) {
-        return this.table[0] ?? Array.from({ length: this.minColumns }).fill("");
+        return this.table[0] ?? [];
       }
 
       return Array.from({
@@ -433,7 +436,7 @@ export default {
 
       options.push({
         click: () => this.remove("all"),
-        disabled: this.rows.length === 0 && this.columns.length <= this.minColumns,
+        disabled: this.columns.length === 0 && this.table.length === 0,
         icon: "trash",
         text: this.$t("delete.all"),
       });
@@ -444,10 +447,10 @@ export default {
   watch: {
     value(value) {
       if (JSON.stringify(value) !== JSON.stringify(this.table)) {
-        const table = normalizeTable(value, this.headers === true, this.minColumns);
+        const table = normalizeTable(value, this.minColumns);
 
         if (table.length === 0) {
-          this.emptyColumnCount = this.minColumns;
+          this.emptyColumnCount = 0;
         }
 
         this.table = table;
@@ -523,7 +526,11 @@ export default {
     add(type) {
       if (type === "column") {
         if (this.table.length === 0) {
-          this.emptyColumnCount++;
+          if (this.hasHeaders) {
+            this.table.push([""]);
+          } else {
+            this.emptyColumnCount++;
+          }
         } else {
           appendColumn(this.table);
         }
@@ -583,6 +590,9 @@ export default {
             this.emptyColumnCount--;
           } else {
             removeColumn(this.table, index);
+            if (this.columns.length === 0) {
+              this.table = [];
+            }
           }
         });
       } else if (type === "row") {
@@ -596,8 +606,8 @@ export default {
         });
       } else if (type === "all") {
         this.showDialog(this.$t("field.table.delete.confirm.all"), () => {
-          this.emptyColumnCount = this.minColumns;
-          this.table = createEmptyTable(this.headers === true, this.minColumns);
+          this.emptyColumnCount = 0;
+          this.table = [];
         });
       }
     },

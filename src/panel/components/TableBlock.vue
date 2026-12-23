@@ -6,7 +6,10 @@
     @open="open"
     @update="update"
   >
-    <div ref="table" class="k-table">
+    <k-empty v-if="table.length === 0" icon="table">
+      {{ tableField.empty ?? $t('field.table.empty.columns') }}
+    </k-empty>
+    <div v-show="table.length > 0" ref="table" class="k-table">
       <table
         :style="{
           '--table-column-count': columns.length,
@@ -88,7 +91,7 @@ export default {
       return this.hasHeaders
         ? firstRow
         : Array.from({
-            length: firstRow.length || this.tableField.minColumns || 2,
+            length: firstRow.length,
           }).fill("");
     },
     hasAlignment() {
@@ -106,8 +109,8 @@ export default {
         : this.table;
     },
     table() {
-      const minColumns = this.tableField.minColumns ?? 2;
-      return normalizeTable(this.content.table, this.hasHeaders, minColumns);
+      const minColumns = this.tableField.minColumns ?? 0;
+      return normalizeTable(this.content.table, minColumns);
     },
     tableField() {
       return this.field("table", {});

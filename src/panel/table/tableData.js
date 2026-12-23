@@ -1,18 +1,10 @@
-export function createEmptyTable(hasHeaders, minColumns) {
-  return hasHeaders === true
-    ? [
-        Array.from({ length: minColumns }).fill(""),
-      ]
-    : [];
-}
-
-export function normalizeTable(value, hasHeaders, minColumns) {
+export function normalizeTable(value, minColumns) {
   const rows = Array.isArray(value)
     ? value.filter(row => Array.isArray(row))
     : [];
 
-  if (rows.length === 0) {
-    return createEmptyTable(hasHeaders, minColumns);
+  if (rows.every(row => row.length === 0)) {
+    return [];
   }
 
   const width = Math.max(minColumns, ...rows.map(row => row.length));

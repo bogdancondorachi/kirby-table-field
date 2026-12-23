@@ -14,6 +14,7 @@
   "field.table.import.error": "Le fichier CSV n'a pas pu être importé",
   "field.table.import.success": "Fichier CSV importé avec succès",
   "field.table.import.truncated": "Fichier CSV importé. Les colonnes dépassant la limite de {max} ont été ignorées.",
+  "field.table.empty.columns": "Pas encore de colonnes",
   "field.table.empty.rows": "Pas encore de rangées",
   "field.table.delete.confirm.column": "Est-ce que tu veux vraiment supprimer cette colonne?",
   "field.table.delete.confirm.row": "Est-ce que tu veux vraiment supprimer cette ligne?",

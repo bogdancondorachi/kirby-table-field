@@ -62,7 +62,7 @@ class TableField extends InputField
    * Lower limit of columns
    */
   #[Prop]
-  protected int $minColumns = 2;
+  protected int $minColumns = 0;
 
   protected array $value = [];
 

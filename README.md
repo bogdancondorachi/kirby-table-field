@@ -49,23 +49,23 @@ fields:
 ```
 
 ### Field Properties:
-| Name       | Type            | Default | Description                                                      |
-|:-----------|:----------------|:--------|:-----------------------------------------------------------------|
-| align      | `string`        | `-`     | Set the text alignment of the table                              |
-| disabled   | `bool`          | `-`     | If `true`, the field is no longer editable and will not be saved |
-| duplicate  | `bool`          | `true`  | Toggles duplicating columns and rows in the table                |
-| empty      | `string`        | `-`     | The placeholder text if no rows exists                           |
-| export     | `bool`          | `true`  | Toggles exporting the table as a CSV file                        |
-| headers    | `bool`          | `true`  | Toggles the header row in the table                              |
-| help       | `string`        | `-`     | Optional help text below the field                               |
-| import     | `bool`          | `true`  | Toggles importing the table from a CSV file                      |
-| index      | `int`, `bool`   | `1`     | Specifies the starting index. If `false`, hides the index column and disables drag-and-drop sorting; menu-based reordering remains available when `sortable` is enabled. |
-| label      | `string`        | `-`     | Set the label above the field                                    |
-| marks      | `bool`, `array` | `true`  | Set the allowed HTML formats. Activate/deactivate them all by passing `true`/`false`                                                                                                     |
-| maxColumns | `int`           | `8`     | Set the maximum allowed columns in the table                     |
-| minColumns | `int`           | `2`     | Set the minimum required columns in the table                    |
+| Name       | Type            | Default | Description                                                           |
+|:-----------|:----------------|:--------|:----------------------------------------------------------------------|
+| align      | `string`        | `-`     | Set the text alignment of the table                                   |
+| disabled   | `bool`          | `-`     | If `true`, the field is no longer editable and will not be saved      |
+| duplicate  | `bool`          | `true`  | Toggles duplicating columns and rows in the table                     |
+| empty      | `string`        | `-`     | The placeholder text when the table or its rows are empty             |
+| export     | `bool`          | `true`  | Toggles exporting the table as a CSV file                             |
+| headers    | `bool`          | `true`  | Toggles the header row in the table                                   |
+| help       | `string`        | `-`     | Optional help text below the field                                    |
+| import     | `bool`          | `true`  | Toggles importing the table from a CSV file                           |
+| index      | `int`, `bool`   | `1`     | Specifies the starting index. If `false`, hides the index column and disables drag-and-drop sorting; menu-based reordering remains available when `sortable` is enabled.                                     |
+| label      | `string`        | `-`     | Set the label above the field                                         |
+| marks      | `bool`, `array` | `true`  | Set the allowed HTML formats. Activate/deactivate them all by passing `true`/`false`                                                                                                          |
+| maxColumns | `int`           | `8`     | Set the maximum allowed columns in the table                          |
+| minColumns | `int`           | `0`     | Set the minimum required columns in the table                         |
 | sortable   | `bool`          | `true`  | Toggles row and column reordering via drag and drop and options menus |
-| translate  | `bool`          | `true`  | If `false`, the field will be disabled in non-default languages and cannot be translated. This is only relevant in multi-language setups.                                                                     |
+| translate  | `bool`          | `true`  | If `false`, the field will be disabled in non-default languages and cannot be translated. This is only relevant in multi-language setups.                                                                          |
 
 ### CSV import and export
 

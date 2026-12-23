@@ -14,6 +14,7 @@
   "field.table.import.error": "Die CSV-Datei konnte nicht importiert werden",
   "field.table.import.success": "CSV-Datei erfolgreich importiert",
   "field.table.import.truncated": "CSV-Datei importiert. Spalten, die das Limit von {max} überschreiten, wurden ausgelassen.",
+  "field.table.empty.columns": "Noch keine Spalten",
   "field.table.empty.rows": "Noch keine Zeilen",
   "field.table.delete.confirm.column": "Möchtest du diese Spalte wirklich löschen?",
   "field.table.delete.confirm.row": "Möchtest du diese Zeile wirklich löschen?",

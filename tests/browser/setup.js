@@ -39,7 +39,22 @@ export default async function setup() {
       "",
     ].join("\n"));
 
-    for (const [name, settings] of [
+    for (const [name, settings, empty] of [
+      [
+        "empty",
+        [],
+        true,
+      ],
+      [
+        "empty-headerless",
+        ["headers: false"],
+        true,
+      ],
+      [
+        "empty-minimum",
+        ["minColumns: 3"],
+        true,
+      ],
       [
         "headerless",
         ["headers: false"],
@@ -63,7 +78,7 @@ export default async function setup() {
         "",
         "----",
         "",
-        "Table: [[\"Name\",\"Description\"],[\"First\",\"Details\"],[\"Second\",\"More details\"]]",
+        empty ? "Table: []" : "Table: [[\"Name\",\"Description\"],[\"First\",\"Details\"],[\"Second\",\"More details\"]]",
         "",
       ].join("\n"));
       writeFileSync(join(root, "site", "blueprints", "pages", `${name}.yml`), [

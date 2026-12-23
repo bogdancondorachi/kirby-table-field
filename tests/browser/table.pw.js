@@ -53,6 +53,107 @@ async function moveWithKeyboard(page, toggle, action, disabledAction) {
   await page.keyboard.press("Enter");
 }
 
+test("starts empty and saves a table built one column at a time", async ({ page }) => {
+  await page.goto("/panel/pages/empty");
+
+  const field = page.locator(".k-table-field");
+  const columns = field.locator("thead .k-table-header");
+  const addColumn = field.getByRole("button", { name: "Column", exact: true });
+  const addRow = field.getByRole("button", { name: "Row", exact: true });
+  await expect(field.locator(".k-empty")).toContainText("No columns yet");
+  await expect(field.locator(".k-empty")).toHaveAttribute("data-theme", "empty");
+  await expect(field.locator(".k-table .k-empty")).toHaveCount(0);
+  await expect(addRow).toBeDisabled();
+
+  await addColumn.click();
+  await expect(columns).toHaveCount(1);
+  await expect(addRow).toBeEnabled();
+  await columns.first().locator("input").fill("Name");
+  await addRow.click();
+  await field.locator("tbody .k-table-cell [contenteditable=true]").fill("First");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
+  await page.reload();
+
+  await expect(columns).toHaveCount(1);
+  await expect(columns.first().locator("input")).toHaveValue("Name");
+  await expect(field.locator("tbody .k-table-cell [contenteditable=true]")).toHaveText("First");
+
+  await field.locator(".k-button-group").getByRole("button", { name: "Options", exact: true }).click();
+  await page.locator("dialog.k-dropdown-content[open]").getByRole("button", { name: "Delete all", exact: true }).click();
+  const dialog = page.locator("form.k-dialog").filter({ hasText: "Do you really want to delete all entries?" });
+  await dialog.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(field.locator(".k-empty")).toContainText("No columns yet");
+  await expect(addRow).toBeDisabled();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
+  await page.reload();
+  await expect(field.locator(".k-empty")).toContainText("No columns yet");
+});
+
+test("retains headerless columns only after a row is added", async ({ page }) => {
+  await page.goto("/panel/pages/empty-headerless");
+
+  const field = page.locator(".k-table-field");
+  const columns = field.locator("thead .k-table-header");
+  const addColumn = field.getByRole("button", { name: "Column", exact: true });
+  const addRow = field.getByRole("button", { name: "Row", exact: true });
+  await expect(field.locator(".k-empty")).toContainText("No columns yet");
+  await expect(addRow).toBeDisabled();
+  await addColumn.click();
+  await expect(columns).toHaveCount(1);
+  await page.reload();
+  await expect(field.locator(".k-empty")).toContainText("No columns yet");
+
+  await addColumn.click();
+  await addRow.click();
+  await field.locator("tbody .k-table-cell [contenteditable=true]").fill("First");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
+  await page.reload();
+  await expect(columns).toHaveCount(1);
+  await expect(field.locator("tbody .k-table-cell [contenteditable=true]")).toHaveText("First");
+});
+
+test("allows removing the final column without a configured minimum", async ({ page }) => {
+  await page.goto("/panel/pages/empty");
+
+  const field = page.locator(".k-table-field");
+  await field.getByRole("button", { name: "Column", exact: true }).click();
+  await field.locator("thead input").fill("Name");
+  await field.getByRole("button", { name: "Row", exact: true }).click();
+  await field.locator("tbody .k-table-cell [contenteditable=true]").fill("First");
+
+  await field.locator("thead .k-table-header").getByRole("button", { name: "Options", exact: true }).click();
+  await page.locator("dialog.k-dropdown-content[open]").getByRole("button", { name: "Delete", exact: true }).click();
+  const dialog = page.locator("form.k-dialog").filter({ hasText: "Do you really want to delete this column?" });
+  await dialog.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(field.locator(".k-empty")).toContainText("No columns yet");
+  await expect(field.getByRole("button", { name: "Row", exact: true })).toBeDisabled();
+
+  await field.getByRole("button", { name: "Column", exact: true }).click();
+  await expect(field.locator("thead .k-table-header")).toHaveCount(1);
+  await expect(field.locator("tbody .k-table-cell")).toHaveCount(0);
+});
+
+test("pads a newly saved table to its configured minimum on reload", async ({ page }) => {
+  await page.goto("/panel/pages/empty-minimum");
+
+  const field = page.locator(".k-table-field");
+  const columns = field.locator("thead .k-table-header");
+  await expect(field.locator(".k-empty")).toContainText("No columns yet");
+  await field.getByRole("button", { name: "Column", exact: true }).click();
+  await expect(columns).toHaveCount(1);
+  await columns.first().locator("input").fill("Name");
+  await field.getByRole("button", { name: "Column", exact: true }).click();
+  await expect(columns).toHaveCount(2);
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
+  await page.reload();
+  await expect(columns).toHaveCount(3);
+  await expect(columns.first().locator("input")).toHaveValue("Name");
+});
+
 test("saves table edits across a Panel reload", async ({ page }) => {
   await page.goto("/panel/pages/example");
 

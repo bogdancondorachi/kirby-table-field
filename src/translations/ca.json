@@ -14,6 +14,7 @@
   "field.table.import.error": "No s'ha pogut importar el fitxer CSV",
   "field.table.import.success": "Fitxer CSV importat correctament",
   "field.table.import.truncated": "Fitxer CSV importat. S'han omès les columnes que superen el límit de {max}.",
+  "field.table.empty.columns": "Encara no hi ha columnes",
   "field.table.empty.rows": "Encara no hi ha files",
   "field.table.delete.confirm.column": "Segur que vols eliminar aquesta columna?",
   "field.table.delete.confirm.row": "Segur que vols eliminar aquesta fila?",
