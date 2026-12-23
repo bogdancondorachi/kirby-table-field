@@ -1,3 +1,5 @@
+import { Buffer } from "node:buffer";
+import { readFile } from "node:fs/promises";
 import { test as base, expect } from "@playwright/test";
 import setup from "./setup.js";
 
@@ -127,4 +129,56 @@ test("moves a row across a Panel reload", async ({ page }) => {
   await expect(headers.nth(1)).toHaveValue("Description");
   await expect(firstRow).toHaveText(["Second", "More details"]);
   await expect(secondRow).toHaveText(["First", "Details"]);
+});
+
+test("imports and exports CSV across a Panel reload", async ({ page }) => {
+  await page.goto("/panel/pages/example");
+
+  const field = page.locator(".k-table-field");
+  const options = field.locator(".k-button-group > .k-button:has(svg[data-type=\"dots\"])");
+  const headers = field.locator("thead .k-table-header input");
+  const rows = field.locator("tbody tr");
+  const firstRow = rows.nth(0).locator(".k-table-cell [contenteditable=true]");
+  const secondRow = rows.nth(1).locator(".k-table-cell [contenteditable=true]");
+
+  await options.click();
+  const [chooser] = await Promise.all([
+    page.waitForEvent("filechooser"),
+    page.getByText("Import CSV", { exact: true }).click(),
+  ]);
+  await chooser.setFiles({
+    name: "import.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from("Product;Notes\r\n\"Alpha; beta\";\"Quote \"\"yes\"\"\"\r\nGamma;Plain", "utf8"),
+  });
+
+  const dialog = page.locator("form.k-dialog").filter({ hasText: "Importing this CSV file will replace all existing table contents." });
+  await dialog.getByRole("button", { name: "Import CSV", exact: true }).click();
+  await expect(headers.nth(0)).toHaveValue("Product");
+  await expect(headers.nth(1)).toHaveValue("Notes");
+  await expect(rows).toHaveCount(2);
+  await expect(firstRow).toHaveText(["Alpha; beta", "Quote \"yes\""]);
+  await expect(secondRow).toHaveText(["Gamma", "Plain"]);
+
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
+  await page.reload();
+
+  await expect(headers.nth(0)).toHaveValue("Product");
+  await expect(headers.nth(1)).toHaveValue("Notes");
+  await expect(firstRow).toHaveText(["Alpha; beta", "Quote \"yes\""]);
+  await expect(secondRow).toHaveText(["Gamma", "Plain"]);
+
+  await options.click();
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByText("Export CSV", { exact: true }).click(),
+  ]);
+  expect(download.suggestedFilename()).toBe("table.csv");
+  const path = await download.path();
+  expect(path).not.toBeNull();
+  expect(await readFile(path)).toEqual(Buffer.from(
+    "\uFEFFProduct,Notes\r\nAlpha; beta,\"Quote \"\"yes\"\"\"\r\nGamma,Plain",
+    "utf8",
+  ));
 });
