@@ -24,6 +24,13 @@ jobs:
       - run: pnpm run lint
       - run: pnpm test
       - run: pnpm run build
+      - name: Check committed Panel assets
+        run: |
+          if ! git diff --quiet -- index.js index.css; then
+            git diff --stat -- index.js index.css
+            echo "::error::Panel assets are out of date. Run pnpm build and commit index.js and index.css."
+            exit 1
+          fi
 
   browser:
     runs-on: ubuntu-latest
