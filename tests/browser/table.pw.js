@@ -22,6 +22,21 @@ const test = base.extend({
   ],
 });
 
+async function waitForSortable(page, selector) {
+  // Kirby initializes each draggable asynchronously after loading Sortable.
+  await page.waitForFunction(async (selector) => {
+    const element = document.querySelector(selector);
+    const resource = performance.getEntriesByType("resource").find(entry => new URL(entry.name).pathname.endsWith("/sortable.min.js"));
+
+    if (!element || !resource) {
+      return false;
+    }
+
+    const { default: Sortable } = await import(resource.name);
+    return Boolean(Sortable.get(element));
+  }, selector);
+}
+
 test("saves table edits across a Panel reload", async ({ page }) => {
   await page.goto("/panel/pages/example");
 
@@ -57,6 +72,7 @@ test("moves a column and its cells across a Panel reload", async ({ page }) => {
   await expect(firstRow).toHaveText(["First", "Details"]);
   await expect(secondRow).toHaveText(["Second", "More details"]);
 
+  await waitForSortable(page, ".k-table-field thead tr.k-draggable");
   const handle = headers.nth(0).locator(".k-table-sort-handle");
   await headers.nth(0).hover();
   const start = await handle.boundingBox();
@@ -103,6 +119,7 @@ test("moves a row across a Panel reload", async ({ page }) => {
   await expect(firstRow).toHaveText(["First", "Details"]);
   await expect(secondRow).toHaveText(["Second", "More details"]);
 
+  await waitForSortable(page, ".k-table-field tbody.k-draggable");
   const handle = rows.nth(0).locator(".k-table-sort-handle");
   await rows.nth(0).hover();
   const start = await handle.boundingBox();
