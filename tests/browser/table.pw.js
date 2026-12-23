@@ -462,6 +462,75 @@ test("deletes a column and keeps the remaining data after reload", async ({ page
   await expect(cells(1)).toHaveText(["Second", "Fourth"]);
 });
 
+test("duplicates a row independently and saves it across a Panel reload", async ({ page }) => {
+  await page.goto("/panel/pages/example");
+
+  const field = page.locator(".k-table-field");
+  const headers = field.locator("thead .k-table-header input");
+  const rows = field.locator("tbody tr");
+  const cells = index => rows.nth(index).locator(".k-table-cell [contenteditable=true]");
+  const expectTable = async () => {
+    await expect(headers).toHaveCount(2);
+    await expect(headers.nth(0)).toHaveValue("Name");
+    await expect(headers.nth(1)).toHaveValue("Description");
+    await expect(rows).toHaveCount(3);
+    await expect(cells(0)).toHaveText(["First", "Details"]);
+    await expect(cells(1)).toHaveText(["First", "Copied details"]);
+    await expect(cells(2)).toHaveText(["Second", "More details"]);
+  };
+
+  await rows.nth(0).getByRole("button", { name: "Options", exact: true }).click();
+  await page.locator("dialog.k-dropdown-content[open]").getByRole("button", { name: "Duplicate", exact: true }).click();
+  await expect(rows).toHaveCount(3);
+  await expect(cells(0)).toHaveText(["First", "Details"]);
+  await expect(cells(1)).toHaveText(["First", "Details"]);
+  await expect(cells(2)).toHaveText(["Second", "More details"]);
+  await cells(1).nth(1).fill("Copied details");
+  await expectTable();
+
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
+  await page.reload();
+  await expectTable();
+});
+
+test("duplicates a column independently and saves it across a Panel reload", async ({ page }) => {
+  await page.goto("/panel/pages/example");
+
+  const field = page.locator(".k-table-field");
+  const headers = field.locator("thead .k-table-header");
+  const inputs = headers.locator("input");
+  const rows = field.locator("tbody tr");
+  const cells = index => rows.nth(index).locator(".k-table-cell [contenteditable=true]");
+  const expectTable = async () => {
+    await expect(headers).toHaveCount(3);
+    await expect(inputs.nth(0)).toHaveValue("Name");
+    await expect(inputs.nth(1)).toHaveValue("Copied name");
+    await expect(inputs.nth(2)).toHaveValue("Description");
+    await expect(rows).toHaveCount(2);
+    await expect(cells(0)).toHaveText(["First", "Copied first", "Details"]);
+    await expect(cells(1)).toHaveText(["Second", "Second", "More details"]);
+  };
+
+  await headers.nth(0).getByRole("button", { name: "Options", exact: true }).click();
+  await page.locator("dialog.k-dropdown-content[open]").getByRole("button", { name: "Duplicate", exact: true }).click();
+  await expect(headers).toHaveCount(3);
+  await expect(inputs.nth(0)).toHaveValue("Name");
+  await expect(inputs.nth(1)).toHaveValue("Name");
+  await expect(inputs.nth(2)).toHaveValue("Description");
+  await expect(rows).toHaveCount(2);
+  await expect(cells(0)).toHaveText(["First", "First", "Details"]);
+  await expect(cells(1)).toHaveText(["Second", "Second", "More details"]);
+  await inputs.nth(1).fill("Copied name");
+  await cells(0).nth(1).fill("Copied first");
+  await expectTable();
+
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
+  await page.reload();
+  await expectTable();
+});
+
 test("imports and exports CSV across a Panel reload", async ({ page }) => {
   await page.goto("/panel/pages/example");
 
