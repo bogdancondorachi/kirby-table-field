@@ -56,6 +56,106 @@ export default async function setup() {
         true,
       ],
       [
+        "below-column-minimum",
+        ["minColumns: 3"],
+      ],
+      [
+        "both-minimums",
+        ["minColumns: 2", "minRows: 2"],
+      ],
+      [
+        "headerless-both-minimums",
+        ["headers: false", "minColumns: 2", "minRows: 2"],
+      ],
+      [
+        "required-both-minimums",
+        ["required: true", "minColumns: 2", "minRows: 2"],
+      ],
+      [
+        "required-min-columns",
+        ["required: true", "minColumns: 2"],
+      ],
+      [
+        "required-min-rows",
+        ["required: true", "minRows: 1"],
+      ],
+      [
+        "required-zero-min-columns",
+        ["required: true", "minColumns: 0"],
+      ],
+      [
+        "required-max-columns",
+        ["required: true", "maxColumns: 2"],
+      ],
+      [
+        "required-zero-max-rows",
+        ["required: true", "maxRows: 0"],
+      ],
+      [
+        "required-no-limits",
+        ["required: true"],
+      ],
+      [
+        "empty-both-minimums",
+        ["minColumns: 2", "minRows: 3"],
+        true,
+      ],
+      [
+        "empty-row-minimum",
+        ["minRows: 2"],
+        true,
+      ],
+      [
+        "empty-headerless-minimums",
+        ["headers: false", "minColumns: 2", "minRows: 2"],
+        true,
+      ],
+      [
+        "empty-zero-minimum",
+        ["minColumns: 0", "minRows: 2"],
+        true,
+      ],
+      [
+        "empty-disabled-minimums",
+        ["disabled: true", "minColumns: 2", "minRows: 2"],
+        true,
+      ],
+      [
+        "row-limits",
+        ["minRows: 1", "maxRows: 2"],
+      ],
+      [
+        "row-over-maximum",
+        ["maxRows: 1"],
+      ],
+      [
+        "both-over-maximum",
+        ["maxColumns: 1", "maxRows: 1"],
+      ],
+      [
+        "zero-columns-min-rows-over",
+        ["maxColumns: 0", "minRows: 1"],
+      ],
+      [
+        "zero-rows",
+        ["headers: false", "maxRows: 0"],
+        true,
+      ],
+      [
+        "column-limit",
+        ["maxColumns: 2"],
+      ],
+      [
+        "zero-columns",
+        ["maxColumns: 0"],
+        true,
+      ],
+      [
+        "zero-columns-min-rows",
+        ["maxColumns: 0", "minRows: 1"],
+        true,
+      ],
+      [
         "headerless",
         ["headers: false"],
       ],

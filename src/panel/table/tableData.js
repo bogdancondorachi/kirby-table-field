@@ -1,4 +1,4 @@
-export function normalizeTable(value, minColumns) {
+export function normalizeTable(value) {
   const rows = Array.isArray(value)
     ? value.filter(row => Array.isArray(row))
     : [];
@@ -7,7 +7,7 @@ export function normalizeTable(value, minColumns) {
     return [];
   }
 
-  const width = Math.max(minColumns, ...rows.map(row => row.length));
+  const width = Math.max(...rows.map(row => row.length));
 
   return rows.map(row => [
     ...row.map(cell => cell ?? ""),

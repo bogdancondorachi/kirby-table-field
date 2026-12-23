@@ -2,6 +2,7 @@
 
 namespace Bogdancondorachi\TableField;
 
+use Kirby\Exception\InvalidArgumentException;
 use Kirby\Form\Field\InputField;
 use Kirby\Form\Mixin;
 use Kirby\Reflection\Attributes\Prop;
@@ -56,13 +57,25 @@ class TableField extends InputField
    * Upper limit of columns
    */
   #[Prop]
-  protected int $maxColumns = 8;
+  protected int|null $maxColumns = null;
+
+  /**
+   * Upper limit of data rows
+   */
+  #[Prop]
+  protected int|null $maxRows = null;
 
   /**
    * Lower limit of columns
    */
   #[Prop]
-  protected int $minColumns = 0;
+  protected int|null $minColumns = null;
+
+  /**
+   * Lower limit of data rows
+   */
+  #[Prop]
+  protected int|null $minRows = null;
 
   protected array $value = [];
 
@@ -103,13 +116,112 @@ class TableField extends InputField
     return $this->marks;
   }
 
-  public function maxColumns(): int
+  public function maxColumns(): int|null
   {
+    $this->validateLimits($this->minColumns, $this->maxColumns, 'Column');
     return $this->maxColumns;
   }
 
-  public function minColumns(): int
+  public function maxRows(): int|null
   {
+    $this->validateLimits($this->minRows, $this->maxRows, 'Row');
+    return $this->maxRows;
+  }
+
+  public function minColumns(): int|null
+  {
+    $this->validateLimits($this->minColumns, $this->maxColumns, 'Column');
     return $this->minColumns;
+  }
+
+  public function minRows(): int|null
+  {
+    $this->validateLimits($this->minRows, $this->maxRows, 'Row');
+    return $this->minRows;
+  }
+
+  protected function validations(): array
+  {
+    return [
+      ...parent::validations(),
+      'maxColumns' => function (array $rows): void {
+        $max = $this->maxColumns();
+        if ($max === null || $this->shouldValidateLimits($rows) === false) {
+          return;
+        }
+
+        if (max(array_map('count', $rows)) > $max) {
+          throw new InvalidArgumentException(
+            key: 'field.table.validation.maxColumns',
+            data: ['max' => $max],
+            fallback: 'The maximum number of columns is {max}.'
+          );
+        }
+      },
+      'maxRows' => function (array $rows): void {
+        $max = $this->maxRows();
+        if ($max === null || $this->shouldValidateLimits($rows) === false) {
+          return;
+        }
+
+        $count = count($rows) - ($this->headers() ? 1 : 0);
+        if ($count > $max) {
+          throw new InvalidArgumentException(
+            key: 'field.table.validation.maxRows',
+            data: ['max' => $max],
+            fallback: 'The maximum number of rows is {max}.'
+          );
+        }
+      },
+      'minColumns' => function (array $rows): void {
+        $min = $this->minColumns();
+        if ($min === null || $this->shouldValidateLimits($rows) === false) {
+          return;
+        }
+
+        if (max(array_map('count', $rows)) < $min) {
+          throw new InvalidArgumentException(
+            key: 'field.table.validation.minColumns',
+            data: ['min' => $min],
+            fallback: 'The minimum number of columns is {min}.'
+          );
+        }
+      },
+      'minRows' => function (array $rows): void {
+        $min = $this->minRows();
+        if ($min === null || $this->shouldValidateLimits($rows) === false) {
+          return;
+        }
+
+        $count = count($rows) - ($this->headers() ? 1 : 0);
+        if ($count < $min) {
+          throw new InvalidArgumentException(
+            key: 'field.table.validation.minRows',
+            data: ['min' => $min],
+            fallback: 'The minimum number of rows is {min}.'
+          );
+        }
+      }
+    ];
+  }
+
+  private function shouldValidateLimits(array $rows): bool
+  {
+    return $rows !== [] &&
+      max(array_map('count', $rows)) > 0 &&
+      $this->isDisabled() === false &&
+      $this->isActive() === true &&
+      $this->isTranslatable($this->siblings()->language()) === true;
+  }
+
+  private function validateLimits(int|null $min, int|null $max, string $unit): void
+  {
+    if (
+      ($min !== null && $min < 0) ||
+      ($max !== null && $max < 0) ||
+      ($min !== null && $max !== null && $min > $max)
+    ) {
+      throw new InvalidArgumentException("{$unit} limits must be non-negative and min{$unit}s must not exceed max{$unit}s.");
+    }
   }
 }

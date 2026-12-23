@@ -32,6 +32,9 @@ test("prepares headers and cells while truncating and padding columns", () => {
       ["last", ""],
     ],
     truncated: true,
+    columnsPadded: false,
+    rowsTruncated: false,
+    rowsPadded: false,
   });
 });
 
@@ -43,5 +46,82 @@ test("prepares the first row as data when headers are disabled", () => {
       ["one<br>two", ""],
     ],
     truncated: false,
+    columnsPadded: true,
+    rowsTruncated: false,
+    rowsPadded: false,
+  });
+});
+
+test("imports all columns when no column limits are configured", () => {
+  const row = Array.from({ length: 10 }, (_, index) => `Column ${index + 1}`);
+
+  assert.deepEqual(prepareCsvTable([row], true, null, null), {
+    table: [row],
+    truncated: false,
+    columnsPadded: false,
+    rowsTruncated: false,
+    rowsPadded: false,
+  });
+});
+
+test("imports an empty table when the column maximum is zero", () => {
+  const rows = [
+    ["Header"],
+    ["Value"],
+  ];
+
+  assert.deepEqual(prepareCsvTable(rows, true, null, 0), {
+    table: [],
+    truncated: true,
+    columnsPadded: false,
+    rowsTruncated: false,
+    rowsPadded: false,
+  });
+  assert.throws(() => prepareCsvTable(rows, true, null, 0, 1), RangeError);
+});
+
+test("pads data rows to the minimum without counting the header", () => {
+  const rows = [
+    ["Name"],
+    ["First"],
+  ];
+
+  assert.deepEqual(prepareCsvTable(rows, true, 0, 8, 3, 5), {
+    table: [
+      ["Name"],
+      ["First"],
+      [""],
+      [""],
+    ],
+    truncated: false,
+    columnsPadded: false,
+    rowsTruncated: false,
+    rowsPadded: true,
+  });
+});
+
+test("truncates data rows to the maximum with or without headers", () => {
+  const rows = [
+    ["First"],
+    ["Second"],
+    ["Third"],
+  ];
+
+  assert.deepEqual(prepareCsvTable(rows, true, 0, 8, null, 1), {
+    table: [
+      ["First"],
+      ["Second"],
+    ],
+    truncated: false,
+    columnsPadded: false,
+    rowsTruncated: true,
+    rowsPadded: false,
+  });
+  assert.deepEqual(prepareCsvTable(rows, false, 0, 8, null, 0), {
+    table: [],
+    truncated: false,
+    columnsPadded: false,
+    rowsTruncated: true,
+    rowsPadded: false,
   });
 });

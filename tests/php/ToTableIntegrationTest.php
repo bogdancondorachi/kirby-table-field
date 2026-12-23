@@ -4,8 +4,11 @@ use Bogdancondorachi\TableField\TableData;
 use Bogdancondorachi\TableField\TableField;
 use Kirby\Cms\App;
 use Kirby\Cms\Block;
+use Kirby\Cms\Language;
 use Kirby\Cms\Page;
 use Kirby\Content\Field;
+use Kirby\Exception\FormValidationException;
+use Kirby\Form\Fields;
 use PHPUnit\Framework\TestCase;
 
 require_once __DIR__ . '/../../src/classes/Table.php';
@@ -59,6 +62,166 @@ final class ToTableIntegrationTest extends TestCase
 
       $this->assertTable($field->toTable(), $headers);
     }
+  }
+
+  public function testRowLimitsAreOptionalAndExported(): void
+  {
+    $unlimited = new TableField();
+    self::assertNull($unlimited->minColumns());
+    self::assertNull($unlimited->maxColumns());
+    self::assertNull($unlimited->minRows());
+    self::assertNull($unlimited->maxRows());
+
+    $limited = new TableField(minColumns: 1, maxColumns: 4, minRows: 1, maxRows: 3);
+    self::assertSame(1, $limited->props()['minColumns']);
+    self::assertSame(4, $limited->props()['maxColumns']);
+    self::assertSame(1, $limited->props()['minRows']);
+    self::assertSame(3, $limited->props()['maxRows']);
+  }
+
+  public function testInvalidRowLimitsAreRejected(): void
+  {
+    $field = new TableField(minRows: 3, maxRows: 2);
+
+    $this->expectException(\Kirby\Exception\InvalidArgumentException::class);
+    $field->props();
+  }
+
+  public function testInvalidColumnLimitsAreRejected(): void
+  {
+    $field = new TableField(minColumns: 3, maxColumns: 2);
+
+    $this->expectException(\Kirby\Exception\InvalidArgumentException::class);
+    $field->props();
+  }
+
+  public function testMinimumsApplyToNonEmptyTableStructure(): void
+  {
+    $field = new TableField(minColumns: 2, minRows: 2, value: []);
+    self::assertSame([], $field->errors());
+
+    $field->fill([[]]);
+    self::assertSame([], $field->errors());
+
+    $field->fill([['']]);
+    self::assertSame([
+      'minColumns' => 'The minimum number of columns is 2.',
+      'minRows' => 'The minimum number of rows is 2.'
+    ], $field->errors());
+
+    $field->fill([[''], ['', ''], ['', '']]);
+    self::assertSame([], $field->errors());
+
+    $headerless = new TableField(headers: false, minColumns: 2, minRows: 2, value: [['', '']]);
+    self::assertSame(['minRows' => 'The minimum number of rows is 2.'], $headerless->errors());
+    $headerless->fill([['', ''], ['', '']]);
+    self::assertSame([], $headerless->errors());
+
+    $required = new TableField(required: true, minColumns: 2, value: []);
+    self::assertArrayHasKey('required', $required->errors());
+  }
+
+  public function testMaximumsApplyToNonEmptyTableStructure(): void
+  {
+    $field = new TableField(maxColumns: 1, maxRows: 1, value: []);
+    self::assertSame([], $field->errors());
+
+    $field->fill([['Name'], ['First', 'Details'], ['Second']]);
+    self::assertSame([
+      'maxColumns' => 'The maximum number of columns is 1.',
+      'maxRows' => 'The maximum number of rows is 1.'
+    ], $field->errors());
+
+    $field->fill([['Name'], ['First']]);
+    self::assertSame([], $field->errors());
+
+    $headerless = new TableField(headers: false, maxRows: 1, value: [['First'], ['Second']]);
+    self::assertSame(['maxRows' => 'The maximum number of rows is 1.'], $headerless->errors());
+    $headerless->fill([['First']]);
+    self::assertSame([], $headerless->errors());
+
+    $zero = new TableField(maxColumns: 0, maxRows: 0, value: []);
+    self::assertSame([], $zero->errors());
+    $zero->fill([['']]);
+    self::assertSame(['maxColumns' => 'The maximum number of columns is 0.'], $zero->errors());
+  }
+
+  public function testLimitsDoNotBlockUneditableFields(): void
+  {
+    $disabled = new TableField(disabled: true, minColumns: 2, maxRows: 0, value: [['Name'], ['First']]);
+    self::assertSame([], $disabled->errors());
+
+    $fields = new Fields(
+      fields: [
+        'toggle' => ['type' => 'text'],
+        'table' => ['type' => 'table', 'minColumns' => 2, 'maxRows' => 0, 'when' => ['toggle' => 'yes']]
+      ],
+      model: $this->page([])
+    );
+    $fields->fill(['toggle' => 'no', 'table' => [['Name'], ['First']]]);
+    self::assertSame([], $fields->errors());
+    $fields->fill(['toggle' => 'yes']);
+    self::assertSame(['maxRows', 'minColumns'], array_keys($fields->errors()['table']['message']));
+
+    $translated = new Fields(
+      fields: ['table' => ['type' => 'table', 'translate' => false, 'minColumns' => 2, 'maxRows' => 0]],
+      model: $this->page([]),
+      language: new Language(['code' => 'de'])
+    );
+    $translated->fill(['table' => [['Name'], ['First']]]);
+    self::assertSame([], $translated->errors());
+
+    $default = new Fields(
+      fields: ['table' => ['type' => 'table', 'translate' => false, 'minColumns' => 2, 'maxRows' => 0]],
+      model: $this->page([]),
+      language: new Language(['code' => 'en', 'default' => true])
+    );
+    $default->fill(['table' => [['Name'], ['First']]]);
+    self::assertSame(['maxRows', 'minColumns'], array_keys($default->errors()['table']['message']));
+  }
+
+  public function testMinimumViolationsBlockFormValidation(): void
+  {
+    $fields = new Fields(
+      fields: ['table' => ['type' => 'table', 'minColumns' => 2, 'minRows' => 1]],
+      model: $this->page([])
+    );
+    $fields->fill(['table' => [['Name']]]);
+
+    try {
+      $fields->validate();
+      self::fail('An incomplete table must not pass form validation.');
+    } catch (FormValidationException $exception) {
+      self::assertSame([
+        'minColumns' => 'The minimum number of columns is 2.',
+        'minRows' => 'The minimum number of rows is 1.'
+      ], $exception->getDetails()['table']['message']);
+    }
+
+    $fields->fill(['table' => [['Name', 'Description'], ['', '']]]);
+    $fields->validate();
+  }
+
+  public function testMaximumViolationsBlockFormValidation(): void
+  {
+    $fields = new Fields(
+      fields: ['table' => ['type' => 'table', 'maxColumns' => 1, 'maxRows' => 1]],
+      model: $this->page([])
+    );
+    $fields->fill(['table' => [['Name'], ['First', 'Details'], ['Second']]]);
+
+    try {
+      $fields->validate();
+      self::fail('An oversized table must not pass form validation.');
+    } catch (FormValidationException $exception) {
+      self::assertSame([
+        'maxColumns' => 'The maximum number of columns is 1.',
+        'maxRows' => 'The maximum number of rows is 1.'
+      ], $exception->getDetails()['table']['message']);
+    }
+
+    $fields->fill(['table' => [['Name'], ['First']]]);
+    $fields->validate();
   }
 
   public function testBlockFieldRespectsInlineHeaderSetting(): void

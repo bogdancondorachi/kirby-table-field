@@ -126,12 +126,25 @@ export function parseCsv(text) {
   return rows;
 }
 
-export function prepareCsvTable(rows, hasHeaders, minColumns, maxColumns) {
+export function prepareCsvTable(rows, hasHeaders, minColumns, maxColumns, minRows = null, maxRows = null) {
   const maxWidth = Math.max(...rows.map(row => row.length));
-  const truncated = maxWidth > maxColumns;
-  const width = Math.max(minColumns, Math.min(maxWidth, maxColumns));
+  const truncated = maxColumns != null && maxWidth > maxColumns;
+  const width = Math.max(minColumns ?? 0, Math.min(maxWidth, maxColumns ?? maxWidth));
+  if (width === 0 && (minRows ?? 0) > 0) {
+    throw new RangeError("Cannot import rows without columns.");
+  }
+  const headerCount = hasHeaders === true
+    ? 1
+    : 0;
+  const rowCount = rows.length - headerCount;
+  const rowsTruncated = maxRows !== null && rowCount > maxRows;
+  const limitedRows = maxRows === null
+    ? rows
+    : rows.slice(0, headerCount + maxRows);
+  const padding = Math.max(0, (minRows ?? 0) - (limitedRows.length - headerCount));
+  const columnsPadded = minColumns != null && maxWidth < minColumns && limitedRows.length + padding > 0;
 
-  const table = rows.map((row, rowIndex) => {
+  const table = limitedRows.map((row, rowIndex) => {
     const isHeader = hasHeaders === true && rowIndex === 0;
     const cells = row
       .slice(0, width)
@@ -144,5 +157,19 @@ export function prepareCsvTable(rows, hasHeaders, minColumns, maxColumns) {
     return cells;
   });
 
-  return { table, truncated };
+  for (let i = 0; i < padding; i++) {
+    table.push(Array.from({ length: width }).fill(""));
+  }
+
+  if (width === 0) {
+    table.length = 0;
+  }
+
+  return {
+    table,
+    truncated,
+    columnsPadded,
+    rowsTruncated,
+    rowsPadded: padding > 0,
+  };
 }

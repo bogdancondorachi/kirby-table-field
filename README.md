@@ -62,8 +62,10 @@ fields:
 | index      | `int`, `bool`   | `1`     | Specifies the starting index. If `false`, hides the index column and disables drag-and-drop sorting; menu-based reordering remains available when `sortable` is enabled.                                     |
 | label      | `string`        | `-`     | Set the label above the field                                         |
 | marks      | `bool`, `array` | `true`  | Set the allowed HTML formats. Activate/deactivate them all by passing `true`/`false`                                                                                                          |
-| maxColumns | `int`           | `8`     | Set the maximum allowed columns in the table                          |
-| minColumns | `int`           | `0`     | Set the minimum required columns in the table                         |
+| maxColumns | `int`           | `-`     | Set the maximum allowed columns in the table                          |
+| maxRows    | `int`           | `-`     | Set the maximum allowed rows in the table                             |
+| minColumns | `int`           | `-`     | Set the minimum allowed columns in the table                          |
+| minRows    | `int`           | `-`     | Set the minimum allowed columns in the table                          |
 | sortable   | `bool`          | `true`  | Toggles row and column reordering via drag and drop and options menus |
 | translate  | `bool`          | `true`  | If `false`, the field will be disabled in non-default languages and cannot be translated. This is only relevant in multi-language setups.                                                                          |
 
@@ -73,7 +75,8 @@ Use the table's options menu to import or export a CSV file. These actions can b
 
 - Imports use UTF-8 and automatically detect comma or semicolon delimiters from the first row. Quoted cells and multiline values are supported.
 - Importing replaces the table. If it contains data, confirmation is required first.
-- Rows are padded to the same width, with at least `minColumns` columns. Columns beyond `maxColumns` are discarded and a notice is shown.
+- Rows are padded to the same width. When configured, `minColumns` sets the minimum width and columns beyond `maxColumns` are discarded; either adjustment triggers a notice.
+- If `minRows` or `maxRows` is set, imports are padded with empty rows or truncated to fit, with a notice. The header does not count as a data row.
 - When headers are enabled, the first imported row becomes the header. Line breaks in headers are replaced with spaces.
 - Exports use UTF-8 with a byte order mark and comma delimiters. Cell formatting is converted to plain text, so formatting is not retained when reimporting.
 

@@ -109,8 +109,7 @@ export default {
         : this.table;
     },
     table() {
-      const minColumns = this.tableField.minColumns ?? 0;
-      return normalizeTable(this.content.table, minColumns);
+      return normalizeTable(this.content.table);
     },
     tableField() {
       return this.field("table", {});

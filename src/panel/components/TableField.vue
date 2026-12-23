@@ -9,7 +9,7 @@
     <template v-if="!disabled" #options>
       <k-button-group layout="collapsed">
         <k-button
-          :disabled="columns.length >= maxColumns"
+          :disabled="!canAddColumn"
           :text="$t('field.table.column')"
           icon="add"
           variant="filled"
@@ -39,7 +39,11 @@
       >
     </template>
 
-    <k-empty v-if="columns.length === 0" icon="table">
+    <k-empty
+      v-if="columns.length === 0"
+      icon="table"
+      v-on="canInitialize ? { click: initializeTable } : {}"
+    >
       {{ empty ?? $t('field.table.empty.columns') }}
     </k-empty>
     <div v-show="columns.length > 0" ref="table" :aria-disabled="disabled" class="k-table">
@@ -111,7 +115,7 @@
     <!-- Footer -->
     <footer v-if="!disabled">
       <k-button
-        :disabled="columns.length === 0"
+        :disabled="columns.length === 0 || !canAddRow"
         :text="$t('field.table.row')"
         icon="add"
         size="xs"
@@ -187,14 +191,10 @@ export default {
       type: [Boolean, Array],
       default: true,
     },
-    maxColumns: {
-      type: Number,
-      default: 8,
-    },
-    minColumns: {
-      type: Number,
-      default: 0,
-    },
+    maxColumns: Number,
+    maxRows: Number,
+    minColumns: Number,
+    minRows: Number,
     sortable: {
       type: Boolean,
       default: true,
@@ -231,13 +231,36 @@ export default {
         onChange: () => this.onRowDragChange(),
       }),
       rowGhostStyle: null,
-      table: normalizeTable(this.value, this.minColumns),
+      table: normalizeTable(this.value),
       tableResizeObserver: null,
     };
   },
   computed: {
+    canAddColumn() {
+      return this.maxColumns == null || this.columns.length < this.maxColumns;
+    },
+    canAddRow() {
+      return this.maxRows == null || this.rows.length < this.maxRows;
+    },
+    canRemoveRow() {
+      return this.rows.length > (this.minRows ?? 0);
+    },
+    canRemoveAllRows() {
+      return this.rows.length === 0 || (this.minRows ?? 0) === 0 || this.maxColumns === 0;
+    },
     canImport() {
       return this.import;
+    },
+    canInitialize() {
+      if (this.disabled || (this.minColumns == null && this.minRows == null)) {
+        return false;
+      }
+
+      const columns = this.minColumns ?? 1;
+      const rows = this.minRows ?? 0;
+      return columns > 0
+        && (this.maxColumns == null || columns <= this.maxColumns)
+        && (this.maxRows == null || rows <= this.maxRows);
     },
     canReorder() {
       return !this.disabled && this.sortable;
@@ -328,13 +351,13 @@ export default {
             ]
           : []),
         {
-          disabled: this.columns.length >= this.maxColumns,
+          disabled: !this.canAddColumn,
           icon: "insert-column-before",
           text: this.$t("insert.before"),
           click: "insertBefore",
         },
         {
-          disabled: this.columns.length >= this.maxColumns,
+          disabled: !this.canAddColumn,
           icon: "insert-column-after",
           text: this.$t("insert.after"),
           click: "insertAfter",
@@ -346,14 +369,15 @@ export default {
           click: "clear",
         },
         {
-          disabled: !this.duplicate || this.columns.length >= this.maxColumns,
+          disabled: !this.duplicate || !this.canAddColumn,
           icon: "copy",
           text: this.$t("duplicate"),
           click: "duplicate",
         },
         "-",
         {
-          disabled: this.columns.length <= this.minColumns,
+          disabled: this.columns.length <= (this.minColumns ?? 0)
+            || (this.columns.length === 1 && this.rows.length > 0 && !this.canRemoveAllRows),
           icon: "trash",
           text: this.$t("delete"),
           click: "remove",
@@ -380,11 +404,13 @@ export default {
             ]
           : []),
         {
+          disabled: !this.canAddRow,
           icon: "insert-row-before",
           text: this.$t("insert.before"),
           click: "insertBefore",
         },
         {
+          disabled: !this.canAddRow,
           icon: "insert-row-after",
           text: this.$t("insert.after"),
           click: "insertAfter",
@@ -396,14 +422,14 @@ export default {
           click: "clear",
         },
         {
-          disabled: !this.duplicate,
+          disabled: !this.duplicate || !this.canAddRow,
           icon: "copy",
           text: this.$t("duplicate"),
           click: "duplicate",
         },
         "-",
         {
-          disabled: this.rows.length === 0,
+          disabled: !this.canRemoveRow,
           icon: "trash",
           text: this.$t("delete"),
           click: "remove",
@@ -412,6 +438,7 @@ export default {
     },
     tableOptions() {
       const options = [];
+      const hasMinimums = this.minColumns != null || this.minRows != null;
 
       if (this.import) {
         options.push({
@@ -436,7 +463,7 @@ export default {
 
       options.push({
         click: () => this.remove("all"),
-        disabled: this.columns.length === 0 && this.table.length === 0,
+        disabled: (this.required && hasMinimums) || (this.columns.length === 0 && this.table.length === 0),
         icon: "trash",
         text: this.$t("delete.all"),
       });
@@ -447,7 +474,7 @@ export default {
   watch: {
     value(value) {
       if (JSON.stringify(value) !== JSON.stringify(this.table)) {
-        const table = normalizeTable(value, this.minColumns);
+        const table = normalizeTable(value);
 
         if (table.length === 0) {
           this.emptyColumnCount = 0;
@@ -470,6 +497,17 @@ export default {
     this.rowDrag.stop();
   },
   methods: {
+    initializeTable() {
+      if (!this.canInitialize || this.columns.length !== 0) {
+        throw new RangeError("Cannot initialize this table.");
+      }
+
+      const columns = this.minColumns ?? 1;
+      const rows = (this.minRows ?? 0) + this.rowOffset;
+      this.emptyColumnCount = columns;
+      this.table = Array.from({ length: rows }, () => Array.from({ length: columns }).fill(""));
+      this.update();
+    },
     itemOption(type, option, index) {
       switch (option) {
         case "moveLeft":
@@ -647,16 +685,45 @@ export default {
         return;
       }
 
-      const { table, truncated } = prepareCsvTable(parsed, this.hasHeaders, this.minColumns, this.maxColumns);
+      if (this.maxColumns === 0 && (this.minRows ?? 0) > 0) {
+        this.$panel.notification.error(this.$t("field.table.import.rows.noColumns"));
+        return;
+      }
+
+      const { table, truncated, columnsPadded, rowsTruncated, rowsPadded } = prepareCsvTable(
+        parsed,
+        this.hasHeaders,
+        this.minColumns,
+        this.maxColumns,
+        this.minRows,
+        this.maxRows,
+      );
 
       const applyImport = () => {
+        if (table.length === 0) {
+          this.emptyColumnCount = 0;
+        }
         this.table = table;
         this.update();
 
+        const notices = [];
         if (truncated) {
+          notices.push(this.$t("field.table.import.columns.truncated", { max: this.maxColumns }));
+        }
+        if (columnsPadded) {
+          notices.push(this.$t("field.table.import.columns.padded", { min: this.minColumns }));
+        }
+        if (rowsTruncated) {
+          notices.push(this.$t("field.table.import.rows.truncated", { max: this.maxRows }));
+        }
+        if (rowsPadded) {
+          notices.push(this.$t("field.table.import.rows.padded", { min: this.minRows }));
+        }
+
+        if (notices.length > 0) {
           this.$panel.notification.open({
             icon: "alert",
-            message: this.$t("field.table.import.truncated", { max: this.maxColumns }),
+            message: notices.join(" "),
             theme: "notice",
           });
         } else {
