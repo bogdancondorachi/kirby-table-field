@@ -21,6 +21,11 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ matrix.php }}
+          extensions: curl, dom, mbstring, simplexml, xml, xmlwriter
           coverage: none
       - name: Check PHP syntax
         run: git ls-files -z -- '*.php' | xargs -0 -r -n 1 php -l
+      - name: Install dependencies
+        run: composer install --no-interaction --no-progress --prefer-dist
+      - name: Run PHP tests
+        run: composer test
