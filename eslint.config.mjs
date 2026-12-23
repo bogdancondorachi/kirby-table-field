@@ -51,4 +51,10 @@ export default antfu(
       "test/no-import-node-test": "off",
     },
   },
+  {
+    files: ["pnpm-workspace.yaml"],
+    rules: {
+      "pnpm/yaml-enforce-settings": "off",
+    },
+  },
 );
