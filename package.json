@@ -7,10 +7,12 @@
     "build": "kirbyup src/panel/index.js",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
-    "test": "node --test"
+    "test": "node --test",
+    "test:browser": "playwright test --config tests/browser/playwright.config.js"
   },
   "devDependencies": {
     "@antfu/eslint-config": "^10.0.0",
+    "@playwright/test": "^1.58.2",
     "@stylistic/eslint-plugin": "^5.10.0",
     "eslint": "^10.15.0",
     "eslint-plugin-format": "^2.0.1",

@@ -1,0 +1,112 @@
+import { spawn } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import process from "node:process";
+import { fileURLToPath } from "node:url";
+
+export default async function setup() {
+  const port = "4173";
+  const token = process.env.KIRBY_BROWSER_TOKEN;
+
+  if (!/^[a-f0-9]{64}$/.test(token ?? "")) {
+    throw new Error("Missing browser fixture token.");
+  }
+
+  const root = mkdtempSync(join(tmpdir(), "kirby-table-browser-"));
+  const router = fileURLToPath(new URL("./fixture.php", import.meta.url));
+  let server;
+  let serverClosed;
+
+  try {
+    mkdirSync(join(root, "content", "example"), { recursive: true });
+    mkdirSync(join(root, "site", "blueprints", "pages"), { recursive: true });
+    writeFileSync(join(root, "content", "site.txt"), "Title: Browser fixture\n");
+    writeFileSync(join(root, "content", "example", "default.txt"), [
+      "Title: Example",
+      "",
+      "----",
+      "",
+      "Table: [[\"Name\",\"Description\"],[\"First\",\"Details\"]]",
+      "",
+    ].join("\n"));
+    writeFileSync(join(root, "site", "blueprints", "pages", "default.yml"), [
+      "title: Example",
+      "fields:",
+      "  table:",
+      "    label: Table",
+      "    type: table",
+      "",
+    ].join("\n"));
+
+    server = spawn("php", [
+      "-S",
+      `127.0.0.1:${port}`,
+      "-t",
+      root,
+      router,
+    ], {
+      env: {
+        ...process.env,
+        FIXTURE_PORT: port,
+        FIXTURE_TOKEN: token,
+        FIXTURE_ROOT: root,
+      },
+      stdio: ["ignore", "ignore", "pipe"],
+    });
+
+    let serverError;
+    server.on("error", error => serverError = error);
+    serverClosed = new Promise((resolve) => {
+      server.once("close", resolve);
+    });
+    const exited = serverClosed.then((code) => {
+      throw serverError ?? new Error(`Fixture server exited with code ${code}`);
+    });
+    const started = new Promise((resolve) => {
+      let output = "";
+      server.stderr.on("data", (chunk) => {
+        process.stderr.write(chunk);
+        output = (output + chunk.toString()).slice(-1024);
+        if (output.includes("Development Server") && output.includes("started"))
+          resolve();
+      });
+    });
+    let timeout;
+    try {
+      await Promise.race([
+        started,
+        exited,
+        new Promise((resolve, reject) => {
+          timeout = setTimeout(() => reject(new Error("The browser fixture did not start.")), 30000);
+        }),
+      ]);
+    } finally {
+      clearTimeout(timeout);
+    }
+
+    const response = await fetch(`http://127.0.0.1:${port}/__fixture_ready`, {
+      headers: { "X-Fixture-Token": token },
+      signal: AbortSignal.timeout(5000),
+    });
+    if (response.status !== 204 || response.headers.get("x-fixture-ready") !== token) {
+      throw new Error("Unexpected browser fixture readiness response.");
+    }
+  } catch (error) {
+    if (server?.pid && server.exitCode === null && server.signalCode === null) {
+      server.kill();
+    }
+    if (serverClosed)
+      await serverClosed;
+    rmSync(root, { recursive: true, force: true });
+    throw error;
+  }
+
+  return async () => {
+    if (server.exitCode === null && server.signalCode === null) {
+      server.kill();
+    }
+    await serverClosed;
+    rmSync(root, { recursive: true, force: true });
+  };
+}

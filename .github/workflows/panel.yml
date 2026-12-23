@@ -24,3 +24,26 @@ jobs:
       - run: pnpm run lint
       - run: pnpm test
       - run: pnpm run build
+
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.23.0
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          extensions: curl, dom, mbstring, simplexml, xml, xmlwriter
+          coverage: none
+      - run: pnpm install --frozen-lockfile
+      - run: composer install --no-interaction --no-progress --prefer-dist
+      - run: pnpm run build
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm test:browser
