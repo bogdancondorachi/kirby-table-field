@@ -399,6 +399,69 @@ test("keeps rows and columns when deletion is canceled", async ({ page }) => {
   await expectTable();
 });
 
+test("deletes a row and keeps the remaining data after reload", async ({ page }) => {
+  await page.goto("/panel/pages/example");
+
+  const field = page.locator(".k-table-field");
+  const headers = field.locator("thead .k-table-header input");
+  const rows = field.locator("tbody tr");
+  const cells = rows.nth(0).locator(".k-table-cell [contenteditable=true]");
+
+  await rows.nth(0).getByRole("button", { name: "Options", exact: true }).click();
+  await page.locator("dialog.k-dropdown-content[open]").getByRole("button", { name: "Delete", exact: true }).click();
+  const dialog = page.locator("form.k-dialog").filter({ hasText: "Do you really want to delete this row?" });
+  await dialog.getByRole("button", { name: "Delete", exact: true }).click();
+
+  await expect(rows).toHaveCount(1);
+  await expect(headers.nth(0)).toHaveValue("Name");
+  await expect(headers.nth(1)).toHaveValue("Description");
+  await expect(cells).toHaveText(["Second", "More details"]);
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
+  await page.reload();
+
+  await expect(rows).toHaveCount(1);
+  await expect(headers.nth(0)).toHaveValue("Name");
+  await expect(headers.nth(1)).toHaveValue("Description");
+  await expect(cells).toHaveText(["Second", "More details"]);
+});
+
+test("deletes a column and keeps the remaining data after reload", async ({ page }) => {
+  await page.goto("/panel/pages/example");
+
+  const field = page.locator(".k-table-field");
+  const headers = field.locator("thead .k-table-header");
+  const inputs = headers.locator("input");
+  const rows = field.locator("tbody tr");
+  const cells = index => rows.nth(index).locator(".k-table-cell [contenteditable=true]");
+
+  await field.getByRole("button", { name: "Column", exact: true }).click();
+  await inputs.nth(2).fill("Extra");
+  await cells(0).nth(2).fill("Third");
+  await cells(1).nth(2).fill("Fourth");
+  await headers.nth(1).getByRole("button", { name: "Options", exact: true }).click();
+  await page.locator("dialog.k-dropdown-content[open]").getByRole("button", { name: "Delete", exact: true }).click();
+  const dialog = page.locator("form.k-dialog").filter({ hasText: "Do you really want to delete this column?" });
+  await dialog.getByRole("button", { name: "Delete", exact: true }).click();
+
+  await expect(headers).toHaveCount(2);
+  await expect(inputs.nth(0)).toHaveValue("Name");
+  await expect(inputs.nth(1)).toHaveValue("Extra");
+  await expect(rows).toHaveCount(2);
+  await expect(cells(0)).toHaveText(["First", "Third"]);
+  await expect(cells(1)).toHaveText(["Second", "Fourth"]);
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
+  await page.reload();
+
+  await expect(headers).toHaveCount(2);
+  await expect(inputs.nth(0)).toHaveValue("Name");
+  await expect(inputs.nth(1)).toHaveValue("Extra");
+  await expect(rows).toHaveCount(2);
+  await expect(cells(0)).toHaveText(["First", "Third"]);
+  await expect(cells(1)).toHaveText(["Second", "Fourth"]);
+});
+
 test("imports and exports CSV across a Panel reload", async ({ page }) => {
   await page.goto("/panel/pages/example");
 
