@@ -27,7 +27,7 @@ export default async function setup() {
       "",
       "----",
       "",
-      "Table: [[\"Name\",\"Description\"],[\"First\",\"Details\"]]",
+      "Table: [[\"Name\",\"Description\"],[\"First\",\"Details\"],[\"Second\",\"More details\"]]",
       "",
     ].join("\n"));
     writeFileSync(join(root, "site", "blueprints", "pages", "default.yml"), [

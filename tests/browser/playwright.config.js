@@ -9,7 +9,6 @@ const baseURL = `http://127.0.0.1:${port}`;
 process.env.KIRBY_BROWSER_TOKEN = token;
 
 export default defineConfig({
-  globalSetup: "./setup.js",
   outputDir: "./test-results",
   testDir: ".",
   testMatch: "*.pw.js",
