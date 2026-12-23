@@ -10,6 +10,7 @@ src/panel/ export-ignore
 package.json export-ignore
 pnpm-lock.yaml export-ignore
 pnpm-workspace.yaml export-ignore
+patches/ export-ignore
 
 # Development
 .vscode/ export-ignore

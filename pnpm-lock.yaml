@@ -4,6 +4,9 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+patchedDependencies:
+  kirbyup@4.0.0: 54af6da68ffb677e1496152d0fbffdf4b7297d85c5d4b3f32a394dcb55ef4bf9
+
 importers:
 
   .:
@@ -25,7 +28,7 @@ importers:
         version: 2.0.1(eslint@10.15.0)
       kirbyup:
         specifier: ^4.0.0
-        version: 4.0.0(typescript@6.0.3)(yaml@2.9.1)
+        version: 4.0.0(patch_hash=54af6da68ffb677e1496152d0fbffdf4b7297d85c5d4b3f32a394dcb55ef4bf9)(typescript@6.0.3)(yaml@2.9.1)
 
 packages:
 
@@ -3643,7 +3646,7 @@ snapshots:
     dependencies:
       '@keyv/serialize': 1.1.1
 
-  kirbyup@4.0.0(typescript@6.0.3)(yaml@2.9.1):
+  kirbyup@4.0.0(patch_hash=54af6da68ffb677e1496152d0fbffdf4b7297d85c5d4b3f32a394dcb55ef4bf9)(typescript@6.0.3)(yaml@2.9.1):
     dependencies:
       '@vitejs/plugin-vue': 6.0.11(vite@8.3.8(sass@1.108.2)(yaml@2.9.1))(vue@3.5.46(typescript@6.0.3))
       '@vitejs/plugin-vue-jsx': 5.1.6(vite@8.3.8(sass@1.108.2)(yaml@2.9.1))(vue@3.5.46(typescript@6.0.3))

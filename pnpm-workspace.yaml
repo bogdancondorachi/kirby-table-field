@@ -1,2 +1,6 @@
+# Work around Windows development-server paths in kirbyup 4.0.0.
+patchedDependencies:
+  kirbyup@4.0.0: patches/kirbyup@4.0.0.patch
+
 allowBuilds:
   "@parcel/watcher@2.6.0": true

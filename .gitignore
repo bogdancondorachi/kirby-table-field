@@ -6,5 +6,5 @@
 /vendor
 
 # Temporary
-index.dev.mjs
+index.dev.*
 /tests/browser/test-results/

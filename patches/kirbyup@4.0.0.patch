@@ -1,0 +1,13 @@
+diff --git a/dist/node/entry.mjs b/dist/node/entry.mjs
+index fb160825cf95330f0705f063ca1cb9cd3ce237e5..decdc82497995a00735fd15816392b2d530d4099 100644
+--- a/dist/node/entry.mjs
++++ b/dist/node/entry.mjs
+@@ -705,7 +705,7 @@ function kirbyupHmrPlugin(options) {
+ 			server.httpServer.once("listening", async () => {
+ 				isListening = true;
+ 				try {
+-					const entryPath = entry.replace(`${config.root}/`, "");
++					const entryPath = normalizePath(relative(config.root, entry));
+ 					const baseUrl = getDevBaseUrl(server, config);
+ 					const entryUrl = new URL(entryPath, baseUrl).href;
+ 					const pm = detectPackageManager(config.root);
