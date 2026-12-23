@@ -326,13 +326,13 @@ export default {
           : []),
         {
           disabled: this.columns.length >= this.maxColumns,
-          icon: "angle-left",
+          icon: "insert-column-before",
           text: this.$t("insert.before"),
           click: "insertBefore",
         },
         {
           disabled: this.columns.length >= this.maxColumns,
-          icon: "angle-right",
+          icon: "insert-column-after",
           text: this.$t("insert.after"),
           click: "insertAfter",
         },
@@ -377,12 +377,12 @@ export default {
             ]
           : []),
         {
-          icon: "angle-up",
+          icon: "insert-row-before",
           text: this.$t("insert.before"),
           click: "insertBefore",
         },
         {
-          icon: "angle-down",
+          icon: "insert-row-after",
           text: this.$t("insert.after"),
           click: "insertAfter",
         },
