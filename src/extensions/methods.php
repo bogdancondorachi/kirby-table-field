@@ -2,8 +2,8 @@
 
 use Bogdancondorachi\TableField\Table;
 use Bogdancondorachi\TableField\TableData;
+use Kirby\Blueprint\Blueprint;
 use Kirby\Cms\Block;
-use Kirby\Cms\Blueprint;
 use Kirby\Cms\Fieldsets;
 use Kirby\Content\Field;
 
@@ -38,9 +38,8 @@ return [
 
       if ($fieldBlueprint === null) {
         $blockBlueprint = Blueprint::factory(
-          'blocks/' . $block->type(),
-          null,
-          $block->parent()
+          $block->parent(),
+          'blocks/' . $block->type()
         );
         $fieldBlueprint = $blockBlueprint?->field($field->key());
       }
