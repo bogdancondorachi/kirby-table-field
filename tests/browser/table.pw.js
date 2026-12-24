@@ -650,6 +650,7 @@ test("reorders with menus when the index is hidden", async ({ page }) => {
 
   await expect(field.locator(".k-table-index-column")).toHaveCount(0);
   await expect(field.locator(".k-table-sort-handle")).toHaveCount(0);
+  await expect(field.locator("thead tr.k-draggable, tbody.k-draggable")).toHaveCount(0);
   await moveWithKeyboard(page, headers.nth(0).getByRole("button", { name: "Options", exact: true }), "Move right", "Move left");
   await expect(inputs.nth(0)).toHaveValue("Description");
   await expect(cells(0)).toHaveText(["Details", "First"]);
@@ -670,6 +671,7 @@ test("hides move actions when sorting is disabled", async ({ page }) => {
     await page.goto(`/panel/pages/${name}`);
 
     const field = page.locator(".k-table-field");
+    await expect(field.locator(".k-table-sort-handle")).toHaveCount(0);
     const toggles = [
       field.locator("thead .k-table-header").first().getByRole("button", { name: "Options", exact: true }),
       field.locator("tbody tr").first().getByRole("button", { name: "Options", exact: true }),
@@ -686,6 +688,122 @@ test("hides move actions when sorting is disabled", async ({ page }) => {
     }
   }
 });
+
+for (const [fixture, axis, hasIndex] of [
+  ["sortable-columns", "columns", true],
+  ["sortable-rows", "rows", true],
+  ["noindex-sortable-columns", "columns", false],
+  ["noindex-sortable-rows", "rows", false],
+]) {
+  test(`limits sorting to ${axis}: ${fixture}`, async ({ page }) => {
+    await page.goto(`/panel/pages/${fixture}`);
+
+    const field = page.locator(".k-table-field");
+    const headers = field.locator("thead .k-table-header");
+    const rows = field.locator("tbody tr:has(.k-table-cell)");
+    const columnSorting = axis === "columns";
+    await expect(headers.locator(".k-table-sort-handle")).toHaveCount(columnSorting && hasIndex
+      ? 2
+      : 0);
+    await expect(rows.locator(".k-table-sort-handle")).toHaveCount(!columnSorting && hasIndex
+      ? 2
+      : 0);
+    await expect(field.locator("thead tr.k-draggable")).toHaveCount(columnSorting && hasIndex
+      ? 1
+      : 0);
+    await expect(field.locator("tbody.k-draggable")).toHaveCount(!columnSorting && hasIndex
+      ? 1
+      : 0);
+
+    const blocked = columnSorting
+      ? rows.first()
+      : headers.first();
+    await blocked.getByRole("button", { name: "Options", exact: true }).click();
+    const menu = page.locator("dialog.k-dropdown-content[open]");
+    await expect(menu.getByRole("button", { name: /^Move (left|right|up|down)$/ })).toHaveCount(0);
+    await page.keyboard.press("Escape");
+
+    const enabled = columnSorting
+      ? headers.first()
+      : rows.first();
+    await moveWithKeyboard(
+      page,
+      enabled.getByRole("button", { name: "Options", exact: true }),
+      columnSorting ? "Move right" : "Move down",
+      columnSorting ? "Move left" : "Move up",
+    );
+    const firstRow = rows.first().locator(".k-table-cell [contenteditable=true]");
+    await expect(firstRow).toHaveText(columnSorting
+      ? ["Details", "First"]
+      : ["Second", "More details"]);
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
+    await page.reload();
+    await expect(firstRow).toHaveText(columnSorting
+      ? ["Details", "First"]
+      : ["Second", "More details"]);
+  });
+}
+
+test("does not enable sorting on a disabled field", async ({ page }) => {
+  await page.goto("/panel/pages/disabled-sortable-columns");
+
+  const field = page.locator(".k-table-field");
+  await expect(field.locator(".k-table-sort-handle")).toHaveCount(0);
+  await expect(field.locator(".k-draggable")).toHaveCount(0);
+});
+
+for (const [fixture, axis] of [
+  ["sortable-columns", "column"],
+  ["sortable-rows", "row"],
+]) {
+  test(`drags the enabled ${axis} axis: ${fixture}`, async ({ page }) => {
+    await page.goto(`/panel/pages/${fixture}`);
+
+    const field = page.locator(".k-table-field");
+    const isColumn = axis === "column";
+    const items = isColumn
+      ? field.locator("thead .k-table-header")
+      : field.locator("tbody tr:has(.k-table-cell)");
+    await waitForSortable(page, isColumn
+      ? ".k-table-field thead tr.k-draggable"
+      : ".k-table-field tbody.k-draggable");
+    const handle = items.first().locator(".k-table-sort-handle");
+    await items.first().hover();
+    await handle.hover();
+    const start = await handle.boundingBox();
+    const target = await items.nth(1).boundingBox();
+    expect(start).not.toBeNull();
+    expect(target).not.toBeNull();
+    const x = start.x + start.width / 2;
+    const y = start.y + start.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + (isColumn ? 15 : 0), y + (isColumn ? 0 : 15), { steps: 5 });
+    await expect(field.locator(isColumn ? ".k-table-column-ghost-outline" : ".k-table-row-ghost-outline")).toBeVisible();
+    await page.mouse.move(
+      isColumn
+        ? target.x + target.width * 0.8
+        : x,
+      isColumn
+        ? y
+        : target.y + target.height * 0.8,
+      { steps: 20 },
+    );
+    await page.mouse.up();
+
+    const firstRow = field.locator("tbody tr:has(.k-table-cell)").first().locator("[contenteditable=true]");
+    await expect(firstRow).toHaveText(isColumn
+      ? ["Details", "First"]
+      : ["Second", "More details"]);
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
+    await page.reload();
+    await expect(firstRow).toHaveText(isColumn
+      ? ["Details", "First"]
+      : ["Second", "More details"]);
+  });
+}
 
 for (const [type, focusedTarget] of [
   ["column", "header"],

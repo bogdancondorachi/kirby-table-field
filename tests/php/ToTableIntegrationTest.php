@@ -79,6 +79,24 @@ final class ToTableIntegrationTest extends TestCase
     self::assertSame(3, $limited->props()['maxRows']);
   }
 
+  public function testSortableSupportsBothAxesOrOneAxis(): void
+  {
+    self::assertTrue((new TableField())->props()['sortable']);
+
+    foreach ([true, false, 'columns', 'rows'] as $sortable) {
+      $field = new TableField(sortable: $sortable);
+      self::assertSame($sortable, $field->props()['sortable']);
+    }
+  }
+
+  public function testInvalidSortableOptionIsRejected(): void
+  {
+    $field = new TableField(sortable: 'invalid');
+
+    $this->expectException(\Kirby\Exception\InvalidArgumentException::class);
+    $field->props();
+  }
+
   public function testInvalidRowLimitsAreRejected(): void
   {
     $field = new TableField(minRows: 3, maxRows: 2);

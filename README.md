@@ -59,14 +59,14 @@ fields:
 | headers    | `bool`          | `true`  | Toggles the header row in the table                                   |
 | help       | `string`        | `-`     | Optional help text below the field                                    |
 | import     | `bool`          | `true`  | Toggles importing the table from a CSV file                           |
-| index      | `int`, `bool`   | `1`     | Specifies the starting index. If `false`, hides the index column and disables drag-and-drop sorting; menu-based reordering remains available when `sortable` is enabled.                                     |
+| index      | `int`, `bool`   | `1`     | Specifies the starting index. If `false`, hides the index column and disables drag-and-drop sorting; menu-based reordering remains available when enabled by `sortable`. |
 | label      | `string`        | `-`     | Set the label above the field                                         |
 | marks      | `bool`, `array` | `true`  | Set the allowed HTML formats. Activate/deactivate them all by passing `true`/`false`                                                                                                          |
 | maxColumns | `int`           | `-`     | Set the maximum allowed columns in the table                          |
 | maxRows    | `int`           | `-`     | Set the maximum allowed rows in the table                             |
 | minColumns | `int`           | `-`     | Set the minimum allowed columns in the table                          |
 | minRows    | `int`           | `-`     | Set the minimum allowed rows in the table                             |
-| sortable   | `bool`          | `true`  | Toggles row and column reordering via drag and drop and options menus |
+| sortable   | `bool`, `string` | `true` | Reorder both axes (`true`), neither (`false`), or only `columns` or `rows` |
 | translate  | `bool`          | `true`  | If `false`, the field will be disabled in non-default languages and cannot be translated. This is only relevant in multi-language setups.                                                                          |
 
 ### CSV import and export

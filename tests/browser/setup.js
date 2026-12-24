@@ -178,6 +178,26 @@ export default async function setup() {
         ["sortable: false"],
       ],
       [
+        "sortable-columns",
+        ["sortable: columns"],
+      ],
+      [
+        "sortable-rows",
+        ["sortable: rows"],
+      ],
+      [
+        "noindex-sortable-columns",
+        ["index: false", "sortable: columns"],
+      ],
+      [
+        "noindex-sortable-rows",
+        ["index: false", "sortable: rows"],
+      ],
+      [
+        "disabled-sortable-columns",
+        ["disabled: true", "sortable: columns"],
+      ],
+      [
         "noindex",
         ["index: false"],
       ],

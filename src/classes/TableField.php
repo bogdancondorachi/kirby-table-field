@@ -15,7 +15,6 @@ class TableField extends InputField
 {
   use Mixin\Duplicate;
   use Mixin\EmptyState;
-  use Mixin\Sortable;
 
   /**
    * Text alignment of all cells
@@ -76,6 +75,12 @@ class TableField extends InputField
    */
   #[Prop]
   protected int|null $minRows = null;
+
+  /**
+   * Enable sorting for both axes, one axis, or neither
+   */
+  #[Prop]
+  protected bool|string $sortable = true;
 
   protected array $value = [];
 
@@ -138,6 +143,15 @@ class TableField extends InputField
   {
     $this->validateLimits($this->minRows, $this->maxRows, 'Row');
     return $this->minRows;
+  }
+
+  public function sortable(): bool|string
+  {
+    if (is_string($this->sortable) && in_array($this->sortable, ['columns', 'rows'], true) === false) {
+      throw new InvalidArgumentException('Sortable must be a boolean, "columns", or "rows".');
+    }
+
+    return $this->sortable;
   }
 
   protected function validations(): array

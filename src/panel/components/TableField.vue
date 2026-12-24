@@ -86,7 +86,7 @@
                 :has-headers="hasHeaders"
                 :has-index-column="hasIndexColumn"
                 :has-options="hasOptions"
-                :is-sortable="isSortable"
+                :is-sortable="canDragColumns"
                 @drag-end="onDragEnd"
                 @drag-start="onDragStart"
                 @item-option="itemOption"
@@ -102,7 +102,7 @@
                 :has-index-column="hasIndexColumn"
                 :has-options="hasOptions"
                 :index="index"
-                :is-sortable="isSortable"
+                :is-sortable="canDragRows"
                 :marks="marks"
                 :row-offset="rowOffset"
                 :row-options="rowOptions"
@@ -207,7 +207,7 @@ export default {
     minColumns: Number,
     minRows: Number,
     sortable: {
-      type: Boolean,
+      type: [Boolean, String],
       default: true,
     },
     value: {
@@ -267,8 +267,17 @@ export default {
         && (this.maxColumns == null || columns <= this.maxColumns)
         && (this.maxRows == null || rows <= this.maxRows);
     },
-    canReorder() {
-      return !this.disabled && this.sortable;
+    canDragColumns() {
+      return this.canReorderColumns && this.index !== false;
+    },
+    canDragRows() {
+      return this.canReorderRows && this.index !== false;
+    },
+    canReorderColumns() {
+      return !this.disabled && (this.sortable === true || this.sortable === "columns");
+    },
+    canReorderRows() {
+      return !this.disabled && (this.sortable === true || this.sortable === "rows");
     },
     colspan() {
       let span = this.columns.length;
@@ -298,13 +307,10 @@ export default {
       return this.headers;
     },
     hasIndexColumn() {
-      return this.isSortable || this.index !== false;
+      return this.index !== false;
     },
     hasOptions() {
       return !this.disabled && this.rows.length !== 0;
-    },
-    isSortable() {
-      return this.canReorder && this.index !== false;
     },
     rowOffset() {
       return this.hasHeaders === true
@@ -316,7 +322,6 @@ export default {
     },
     dragOptions() {
       return {
-        disabled: !this.isSortable,
         draggable: ".k-table-sortable-row",
         fallbackClass: "k-table-row-fallback",
         ghostClass: "k-table-row-ghost",
@@ -326,6 +331,7 @@ export default {
     columnDragOptions() {
       return {
         ...this.dragOptions,
+        disabled: !this.canDragColumns,
         onChange: this.onColumnDragChange,
         scrollSpeed: columnScrollSpeed,
       };
@@ -333,12 +339,13 @@ export default {
     rowDragOptions() {
       return {
         ...this.dragOptions,
+        disabled: !this.canDragRows,
         scrollFn: this.rowDrag.onAutoScroll,
       };
     },
     columnOptions() {
       return index => [
-        ...(this.canReorder
+        ...(this.canReorderColumns
           ? [
               {
                 disabled: index === 0 || this.table.length === 0,
@@ -389,7 +396,7 @@ export default {
     },
     rowOptions() {
       return index => [
-        ...(this.canReorder
+        ...(this.canReorderRows
           ? [
               {
                 disabled: index === 0,
@@ -537,12 +544,15 @@ export default {
       }
     },
     move(type, index, direction) {
+      const canReorder = type === "column"
+        ? this.canReorderColumns
+        : this.canReorderRows;
       const count = type === "column"
         ? this.columns.length
         : this.rows.length;
       const target = index + direction;
 
-      if (!this.canReorder || index < 0 || index >= count || target < 0 || target >= count || this.table.length === 0) {
+      if (!canReorder || index < 0 || index >= count || target < 0 || target >= count || this.table.length === 0) {
         throw new RangeError("Cannot move this table item.");
       }
 
