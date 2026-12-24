@@ -1,6 +1,6 @@
-# Work around Windows development-server paths in kirbyup 4.0.0.
-patchedDependencies:
-  kirbyup@4.0.0: patches/kirbyup@4.0.0.patch
+# Temporary exception until kirbyup 4.0.1 is at least 24 hours old.
+minimumReleaseAgeExclude:
+  - kirbyup@4.0.1
 
 allowBuilds:
   "@parcel/watcher@2.6.0": true
