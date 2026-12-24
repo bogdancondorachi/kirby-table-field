@@ -44,6 +44,7 @@
           class="k-table-column k-table-cell"
         >
           <k-writer-input
+            ref="writers"
             :disabled="disabled"
             :inline="true"
             :nodes="false"
@@ -125,6 +126,15 @@ export default {
     },
   },
   methods: {
+    closeWriterToolbars() {
+      for (const writer of this.$refs.writers ?? []) {
+        const editor = writer.editor;
+        if (editor && !editor.selection.empty) {
+          editor.setSelection(editor.selection.from);
+        }
+        writer.$refs.toolbar?.close();
+      }
+    },
     isVisible(index) {
       return !this.pageLimit || (index >= this.pageOffset && index < this.pageOffset + this.pageLimit);
     },

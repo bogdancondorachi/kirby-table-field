@@ -1278,6 +1278,93 @@ for (const [type, focusedTarget] of [
   });
 }
 
+for (const type of ["column", "row"]) {
+  test(`hides the writer toolbar while dragging a ${type}`, async ({ page }) => {
+    const toolbarErrors = [];
+    page.on("pageerror", (error) => {
+      if (error.message.includes("getBoundingClientRect")) {
+        toolbarErrors.push(error.message);
+      }
+    });
+    page.on("console", (message) => {
+      if (message.type() === "error" && message.text().includes("getBoundingClientRect")) {
+        toolbarErrors.push(message.text());
+      }
+    });
+    await page.goto("/panel/pages/example");
+
+    const field = page.locator(".k-table-field");
+    const rows = field.locator("tbody tr");
+    const cell = rows.nth(1).locator(".k-table-cell").nth(1);
+    const editor = cell.locator("[contenteditable=true]");
+    const toolbar = cell.locator(".k-writer-toolbar");
+    const items = type === "column"
+      ? field.locator("thead .k-table-header")
+      : rows;
+    const dragged = items.first();
+    const handle = dragged.locator(".k-table-sort-handle");
+
+    await waitForSortable(page, type === "column"
+      ? ".k-table-field thead tr.k-draggable"
+      : ".k-table-field tbody.k-draggable");
+    await dragged.hover();
+    await handle.hover();
+    await editor.click();
+    await page.keyboard.press("ControlOrMeta+a");
+    await expect(toolbar).toBeVisible();
+
+    for (let attempt = 0; attempt < 2; attempt++) {
+      await dragged.hover();
+      await handle.hover();
+      const start = await handle.boundingBox();
+      const target = await items.nth(1).boundingBox();
+      expect(start).not.toBeNull();
+      expect(target).not.toBeNull();
+      const x = start.x + start.width / 2;
+      const y = start.y + start.height / 2;
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      if (attempt === 0) {
+        await expect(toolbar).toBeVisible();
+      }
+      await page.mouse.move(
+        type === "column"
+          ? x + 15
+          : x,
+        type === "row"
+          ? y + 15
+          : y,
+        { steps: 5 },
+      );
+      await expect(field.locator(`.k-table-${type}-ghost-outline`)).toBeVisible();
+      await expect(field.locator(".k-writer-toolbar:visible")).toHaveCount(0);
+      await page.mouse.move(
+        type === "column"
+          ? target.x + target.width * 0.8
+          : x,
+        type === "row"
+          ? target.y + target.height * 0.8
+          : y,
+        { steps: 20 },
+      );
+      await page.mouse.up();
+
+      await expect(field.locator(".k-table")).toHaveAttribute("data-dragging", "false");
+      await expect(rows.first().locator("[contenteditable=true]")).toHaveText(attempt === 1
+        ? ["First", "Details"]
+        : type === "column"
+          ? ["Details", "First"]
+          : ["Second", "More details"]);
+      await expect(field.locator(".k-writer-toolbar:visible")).toHaveCount(0);
+    }
+
+    await editor.click();
+    await page.keyboard.press("ControlOrMeta+a");
+    await expect(toolbar).toBeVisible();
+    expect(toolbarErrors).toEqual([]);
+  });
+}
+
 test("moves a column and its cells across a Panel reload", async ({ page }) => {
   await page.goto("/panel/pages/example");
 

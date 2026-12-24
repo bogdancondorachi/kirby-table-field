@@ -62,6 +62,7 @@
           ref="table"
           :aria-disabled="disabled"
           :class="{ 'k-table-paginated': isPaginated }"
+          :data-dragging="Boolean(draggedColumn || draggedRow)"
           class="k-table"
         >
           <div
@@ -100,6 +101,7 @@
               />
 
               <TableFieldBody
+                ref="body"
                 :align="hasAlignment"
                 :colspan="colspan"
                 :disabled="disabled"
@@ -849,7 +851,6 @@ export default {
       if (activeElement instanceof HTMLElement && this.focusedCell?.contains(activeElement)) {
         activeElement.blur();
       }
-
       this.dragNextSibling = event.item.nextSibling;
 
       if (type === "column") {
@@ -870,6 +871,7 @@ export default {
         this.updateRowGhost();
       }
       this.updateFocusOutline();
+      this.closeWriterToolbarsAfterUpdate(true);
     },
     onDragEnd(event, type) {
       const { oldIndex: rawOldIndex, newIndex: rawNewIndex } = event;
@@ -884,7 +886,6 @@ export default {
           : this.pageOffset + rawNewIndex;
       }
 
-      this.$nextTick(this.updateFocusOutline);
       restoreDraggedCells(this.draggedCells);
       this.draggedCells = [];
 
@@ -914,6 +915,8 @@ export default {
 
       this.dragNextSibling = null;
       this.draggedRowIndex = null;
+      this.$nextTick(this.updateFocusOutline);
+      this.closeWriterToolbarsAfterUpdate(false);
 
       if (type === "row") {
         if (sourceRowIndex !== null && Number.isInteger(targetRowIndex)
@@ -945,6 +948,14 @@ export default {
       }
 
       this.update();
+    },
+    async closeWriterToolbarsAfterUpdate(dragging) {
+      // Kirby positions newly opened toolbars on the next tick.
+      await this.$nextTick();
+      await this.$nextTick();
+      if (Boolean(this.draggedColumn || this.draggedRow) === dragging) {
+        this.$refs.body?.closeWriterToolbars();
+      }
     },
     onColumnDragChange(event) {
       const firstColumn = this.hasIndexColumn ? 1 : 0;

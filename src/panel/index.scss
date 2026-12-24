@@ -137,6 +137,9 @@
           left: initial !important;
           right: 0;
         }
+        .k-writer-toolbar {
+          background: linear-gradient(var(--table-color-hover), var(--table-color-hover)), var(--table-color-back);
+        }
         .k-writer .ProseMirror {
           padding: var(--spacing-2) var(--spacing-3);
         }
@@ -181,6 +184,10 @@
 
 .k-table-field .k-table {
   min-width: 0;
+
+  &[data-dragging="true"] .k-writer-toolbar {
+    display: none !important;
+  }
 }
 
 .k-table-field .k-table-has-horizontal-scroll {
