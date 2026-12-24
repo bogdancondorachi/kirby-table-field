@@ -91,6 +91,110 @@ test("starts empty and saves a table built one column at a time", async ({ page 
   await expect(field.locator(".k-empty")).toContainText("No columns yet");
 });
 
+for (const [fixture, prependColumns, prependRows] of [
+  ["example", false, false],
+  ["prepend-false", false, false],
+  ["prepend-both", true, true],
+  ["prepend-columns", true, false],
+  ["prepend-rows", false, true],
+]) {
+  test(`adds columns and rows in the configured position: ${fixture}`, async ({ page }) => {
+    await page.goto(`/panel/pages/${fixture}`);
+
+    const field = page.locator(".k-table-field");
+    const inputs = field.locator("thead .k-table-header input");
+    const rows = field.locator("tbody tr:has(.k-table-cell)");
+    const cells = index => rows.nth(index).locator("[contenteditable=true]");
+    await field.getByRole("button", { name: "Column", exact: true }).click();
+    await inputs.nth(prependColumns ? 0 : 2).fill("New column");
+    await field.getByRole("button", { name: "Row", exact: true }).click();
+    await cells(prependRows ? 0 : 2).first().fill("New row");
+
+    const assertTable = async () => {
+      await expect(inputs).toHaveCount(3);
+      for (const [index, value] of (prependColumns
+        ? ["New column", "Name", "Description"]
+        : ["Name", "Description", "New column"]).entries()) {
+        await expect(inputs.nth(index)).toHaveValue(value);
+      }
+      await expect(rows).toHaveCount(3);
+      await expect(cells(prependRows ? 0 : 2)).toHaveText(["New row", "", ""]);
+      await expect(cells(prependRows ? 1 : 0)).toHaveText(prependColumns
+        ? ["", "First", "Details"]
+        : ["First", "Details", ""]);
+      await expect(cells(prependRows ? 2 : 1)).toHaveText(prependColumns
+        ? ["", "Second", "More details"]
+        : ["Second", "More details", ""]);
+    };
+
+    await assertTable();
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
+    await page.reload();
+    await assertTable();
+  });
+}
+
+test("prepends rows and columns without headers", async ({ page }) => {
+  await page.goto("/panel/pages/prepend-headerless");
+
+  const field = page.locator(".k-table-field");
+  const rows = field.locator("tbody tr:has(.k-table-cell)");
+  const cells = index => rows.nth(index).locator("[contenteditable=true]");
+  await field.getByRole("button", { name: "Column", exact: true }).click();
+  await field.getByRole("button", { name: "Row", exact: true }).click();
+  await cells(0).first().fill("New row");
+  await expect(rows).toHaveCount(4);
+  await expect(cells(0)).toHaveText(["New row", "", ""]);
+  await expect(cells(1)).toHaveText(["", "Name", "Description"]);
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
+  await page.reload();
+  await expect(cells(0)).toHaveText(["New row", "", ""]);
+  await expect(cells(1)).toHaveText(["", "Name", "Description"]);
+});
+
+test("prepends when building a headerless table from empty", async ({ page }) => {
+  await page.goto("/panel/pages/empty-prepend-headerless");
+
+  const field = page.locator(".k-table-field");
+  const rows = field.locator("tbody tr:has(.k-table-cell)");
+  const cells = index => rows.nth(index).locator("[contenteditable=true]");
+  await field.getByRole("button", { name: "Column", exact: true }).click();
+  await field.getByRole("button", { name: "Row", exact: true }).click();
+  await cells(0).first().fill("Existing");
+  await field.getByRole("button", { name: "Column", exact: true }).click();
+  await field.getByRole("button", { name: "Row", exact: true }).click();
+  await cells(0).first().fill("New");
+  await expect(cells(0)).toHaveText(["New", ""]);
+  await expect(cells(1)).toHaveText(["", "Existing"]);
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
+  await page.reload();
+  await expect(cells(0)).toHaveText(["New", ""]);
+  await expect(cells(1)).toHaveText(["", "Existing"]);
+});
+
+test("preserves explicit insert positions when prepend is enabled", async ({ page }) => {
+  await page.goto("/panel/pages/prepend-both");
+
+  const field = page.locator(".k-table-field");
+  const headers = field.locator("thead .k-table-header");
+  const rows = field.locator("tbody tr:has(.k-table-cell)");
+  const cells = index => rows.nth(index).locator("[contenteditable=true]");
+  const menu = page.locator("dialog.k-dropdown-content[open]");
+  await headers.first().getByRole("button", { name: "Options", exact: true }).click();
+  await menu.getByRole("button", { name: "Insert after", exact: true }).click();
+  await expect(headers.nth(0).locator("input")).toHaveValue("Name");
+  await expect(headers.nth(1).locator("input")).toHaveValue("");
+  await expect(headers.nth(2).locator("input")).toHaveValue("Description");
+  await rows.first().getByRole("button", { name: "Options", exact: true }).click();
+  await menu.getByRole("button", { name: "Insert after", exact: true }).click();
+  await expect(cells(0)).toHaveText(["First", "", "Details"]);
+  await expect(cells(1)).toHaveText(["", "", ""]);
+  await expect(cells(2)).toHaveText(["Second", "", "More details"]);
+});
+
 test("initializes and saves the configured minimum columns and rows", async ({ page }) => {
   await page.goto("/panel/pages/empty-both-minimums");
 

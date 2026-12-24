@@ -79,6 +79,24 @@ final class ToTableIntegrationTest extends TestCase
     self::assertSame(3, $limited->props()['maxRows']);
   }
 
+  public function testPrependSupportsBothAxesOrOneAxis(): void
+  {
+    self::assertFalse((new TableField())->props()['prepend']);
+
+    foreach ([true, false, 'columns', 'rows'] as $prepend) {
+      $field = new TableField(prepend: $prepend);
+      self::assertSame($prepend, $field->props()['prepend']);
+    }
+  }
+
+  public function testInvalidPrependOptionIsRejected(): void
+  {
+    $field = new TableField(prepend: 'invalid');
+
+    $this->expectException(\Kirby\Exception\InvalidArgumentException::class);
+    $field->props();
+  }
+
   public function testSortableSupportsBothAxesOrOneAxis(): void
   {
     self::assertTrue((new TableField())->props()['sortable']);

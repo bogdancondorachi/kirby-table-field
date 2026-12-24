@@ -206,6 +206,10 @@ export default {
     maxRows: Number,
     minColumns: Number,
     minRows: Number,
+    prepend: {
+      type: [Boolean, String],
+      default: false,
+    },
     sortable: {
       type: [Boolean, String],
       default: true,
@@ -580,11 +584,18 @@ export default {
           } else {
             this.emptyColumnCount++;
           }
+        } else if (this.prepend === true || this.prepend === "columns") {
+          insertColumn(this.table, 0);
         } else {
           appendColumn(this.table);
         }
       } else if (type === "row") {
-        this.table.push(Array.from({ length: this.columns.length }).fill(""));
+        const row = Array.from({ length: this.columns.length }).fill("");
+        if (this.prepend === true || this.prepend === "rows") {
+          this.table.splice(this.rowOffset, 0, row);
+        } else {
+          this.table.push(row);
+        }
       }
 
       this.update();

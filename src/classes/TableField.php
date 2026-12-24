@@ -77,6 +77,12 @@ class TableField extends InputField
   protected int|null $minRows = null;
 
   /**
+   * Add new items at the start of both axes or one axis
+   */
+  #[Prop]
+  protected bool|string $prepend = false;
+
+  /**
    * Enable sorting for both axes, one axis, or neither
    */
   #[Prop]
@@ -143,6 +149,15 @@ class TableField extends InputField
   {
     $this->validateLimits($this->minRows, $this->maxRows, 'Row');
     return $this->minRows;
+  }
+
+  public function prepend(): bool|string
+  {
+    if (is_string($this->prepend) && in_array($this->prepend, ['columns', 'rows'], true) === false) {
+      throw new InvalidArgumentException('Prepend must be a boolean, "columns", or "rows".');
+    }
+
+    return $this->prepend;
   }
 
   public function sortable(): bool|string

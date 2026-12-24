@@ -174,6 +174,31 @@ export default async function setup() {
         ["headers: false"],
       ],
       [
+        "prepend-false",
+        ["prepend: false"],
+      ],
+      [
+        "prepend-both",
+        ["prepend: true"],
+      ],
+      [
+        "prepend-columns",
+        ["prepend: columns"],
+      ],
+      [
+        "prepend-rows",
+        ["prepend: rows"],
+      ],
+      [
+        "prepend-headerless",
+        ["headers: false", "prepend: true"],
+      ],
+      [
+        "empty-prepend-headerless",
+        ["headers: false", "prepend: true"],
+        true,
+      ],
+      [
         "unsortable",
         ["sortable: false"],
       ],

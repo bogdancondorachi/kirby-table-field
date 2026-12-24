@@ -66,6 +66,7 @@ fields:
 | maxRows    | `int`           | `-`     | Set the maximum allowed rows in the table                             |
 | minColumns | `int`           | `-`     | Set the minimum allowed columns in the table                          |
 | minRows    | `int`           | `-`     | Set the minimum allowed rows in the table                             |
+| prepend    | `bool`, `string` | `false` | Add new rows and columns at the start (`true`), at the end (`false`), or prepend only `columns` or `rows` |
 | sortable   | `bool`, `string` | `true` | Reorder both axes (`true`), neither (`false`), or only `columns` or `rows` |
 | translate  | `bool`          | `true`  | If `false`, the field will be disabled in non-default languages and cannot be translated. This is only relevant in multi-language setups.                                                                          |
 
