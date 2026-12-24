@@ -1365,6 +1365,43 @@ for (const type of ["column", "row"]) {
   });
 }
 
+test("hides row sort handles while dragging a column", async ({ page }) => {
+  await page.goto("/panel/pages/example");
+
+  const field = page.locator(".k-table-field");
+  const header = field.locator("thead .k-table-header").first();
+  const columnHandle = header.locator(".k-table-sort-handle");
+  const row = field.locator("tbody tr").nth(1);
+  const rowHandle = row.locator(".k-table-sort-handle");
+  const rowIndex = row.locator(".k-table-index");
+
+  await waitForSortable(page, ".k-table-field thead tr.k-draggable");
+  await row.hover();
+  await expect(rowHandle).toBeVisible();
+  await expect(rowIndex).toBeHidden();
+  const target = await row.boundingBox();
+  await header.hover();
+  await columnHandle.hover();
+  const start = await columnHandle.boundingBox();
+  expect(start).not.toBeNull();
+  expect(target).not.toBeNull();
+
+  const x = start.x + start.width / 2;
+  const y = start.y + start.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 15, y, { steps: 5 });
+  await expect(field.locator(".k-table-column-ghost-outline")).toBeVisible();
+  await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2, { steps: 10 });
+  await expect.poll(() => row.evaluate(element => element.matches(":hover"))).toBe(true);
+  await expect(rowHandle).toBeHidden();
+  await expect(rowIndex).toBeVisible();
+  await page.mouse.up();
+
+  await expect(rowHandle).toBeVisible();
+  await expect(rowIndex).toBeHidden();
+});
+
 test("moves a column and its cells across a Panel reload", async ({ page }) => {
   await page.goto("/panel/pages/example");
 

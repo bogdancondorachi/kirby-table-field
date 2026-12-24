@@ -62,6 +62,7 @@
           ref="table"
           :aria-disabled="disabled"
           :class="{ 'k-table-paginated': isPaginated }"
+          :data-column-dragging="Boolean(draggedColumn)"
           :data-dragging="Boolean(draggedColumn || draggedRow)"
           class="k-table"
         >

@@ -188,6 +188,15 @@
   &[data-dragging="true"] .k-writer-toolbar {
     display: none !important;
   }
+
+  &[data-column-dragging="true"] tbody tr[data-sortable="true"] .k-table-index-column {
+    .k-sort-handle {
+      display: none;
+    }
+    .k-table-index {
+      display: block;
+    }
+  }
 }
 
 .k-table-field .k-table-has-horizontal-scroll {
