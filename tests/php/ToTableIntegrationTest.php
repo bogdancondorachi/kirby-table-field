@@ -94,6 +94,27 @@ final class ToTableIntegrationTest extends TestCase
     $field->props();
   }
 
+  public function testIndexSupportsBothAxesOrOneAxis(): void
+  {
+    self::assertTrue((new TableField())->props()['index']);
+
+    foreach ([true, false, 'columns', 'rows'] as $index) {
+      self::assertSame($index, (new TableField(index: $index))->props()['index']);
+    }
+  }
+
+  public function testInvalidIndexOptionIsRejected(): void
+  {
+    $this->expectException(\Kirby\Exception\InvalidArgumentException::class);
+    new TableField(index: 'invalid');
+  }
+
+  public function testNumericIndexIsRejected(): void
+  {
+    $this->expectException(\Kirby\Exception\InvalidArgumentException::class);
+    new TableField(index: 1);
+  }
+
   public function testPrependSupportsBothAxesOrOneAxis(): void
   {
     self::assertFalse((new TableField())->props()['prepend']);

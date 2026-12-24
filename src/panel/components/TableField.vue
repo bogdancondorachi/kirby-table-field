@@ -64,6 +64,7 @@
           :class="{ 'k-table-paginated': isPaginated }"
           :data-column-dragging="Boolean(draggedColumn)"
           :data-dragging="Boolean(draggedColumn || draggedRow)"
+          :data-row-dragging="Boolean(draggedRow)"
           class="k-table"
         >
           <div
@@ -83,6 +84,8 @@
                 '--table-fixed-column-count': Number(hasIndexColumn) + Number(hasOptions),
               }"
               @pointerdown.capture="onSortHandlePointerDown"
+              @pointerleave="clearHoveredColumn"
+              @pointerover="onTablePointerOver"
               @mousedown.capture="onSortHandlePointerDown"
             >
               <TableFieldHeader
@@ -91,6 +94,7 @@
                 :column-options="columnOptions"
                 :disabled="disabled"
                 :drag-options="columnDragOptions"
+                :has-column-index="hasColumnIndex"
                 :has-headers="hasHeaders"
                 :has-index-column="hasIndexColumn"
                 :has-options="hasOptions"
@@ -111,7 +115,6 @@
                 :empty="empty"
                 :has-index-column="hasIndexColumn"
                 :has-options="hasOptions"
-                :index="index"
                 :is-sortable="canDragRows"
                 :marks="marks"
                 :page-limit="limit"
@@ -223,8 +226,8 @@ export default {
       default: true,
     },
     index: {
-      type: [Number, Boolean],
-      default: 1,
+      type: [Boolean, String],
+      default: true,
     },
     limit: Number,
     marks: {
@@ -272,6 +275,7 @@ export default {
       focusedCell: null,
       focusOutlineStyle: null,
       hasHorizontalScroll: false,
+      hoveredColumn: null,
       moveAnnouncement: "",
       page: 1,
       rowDrag: createRowDragController({
@@ -307,10 +311,10 @@ export default {
         && (this.maxRows == null || rows <= this.maxRows);
     },
     canDragColumns() {
-      return this.canReorderColumns && this.index !== false;
+      return this.canReorderColumns && this.hasColumnIndex;
     },
     canDragRows() {
-      return this.canReorderRows && this.index !== false;
+      return this.canReorderRows && this.hasIndexColumn;
     },
     canReorderColumns() {
       return !this.disabled && (this.sortable === true || this.sortable === "columns");
@@ -339,6 +343,9 @@ export default {
     hasAlignment() {
       return this.align;
     },
+    hasColumnIndex() {
+      return this.index === true || this.index === "columns";
+    },
     hasData() {
       return this.table.some(row => row.some(cell => String(cell ?? "").trim() !== ""));
     },
@@ -346,7 +353,7 @@ export default {
       return this.headers;
     },
     hasIndexColumn() {
-      return this.index !== false;
+      return this.index === true || this.index === "rows";
     },
     hasOptions() {
       return !this.disabled && this.rows.length !== 0;
@@ -527,6 +534,9 @@ export default {
     },
   },
   watch: {
+    index() {
+      this.$nextTick(this.updateFocusedPosition);
+    },
     value(value) {
       if (JSON.stringify(value) !== JSON.stringify(this.table)) {
         const table = normalizeTable(value);
@@ -1061,6 +1071,25 @@ export default {
         event.preventDefault();
       }
     },
+    clearHoveredColumn() {
+      this.hoveredColumn?.classList.remove("k-table-column-hovered");
+      this.hoveredColumn = null;
+    },
+    onTablePointerOver(event) {
+      const cell = event.pointerType !== "touch" && event.target instanceof Element
+        ? event.target.closest("td.k-table-cell")
+        : null;
+      const header = cell?.closest("table")?.tHead?.rows[0]?.cells[cell.cellIndex];
+      const column = header?.classList.contains("k-table-header")
+        ? header
+        : null;
+
+      if (column !== this.hoveredColumn) {
+        this.clearHoveredColumn();
+        this.hoveredColumn = column;
+        this.hoveredColumn?.classList.add("k-table-column-hovered");
+      }
+    },
     onColumnScroll() {
       this.updateHorizontalScroll();
       this.columnDrag.onScroll();
@@ -1093,9 +1122,27 @@ export default {
         if (cell) {
           this.tableResizeObserver.observe(cell);
         }
+        this.updateFocusedPosition();
       }
 
       this.updateFocusOutline();
+    },
+    updateFocusedPosition() {
+      const table = this.$refs.tableScroll.querySelector("table");
+      table.querySelectorAll(".k-table-focus-position").forEach(element => element.classList.remove("k-table-focus-position"));
+
+      const cell = this.focusedCell;
+      if (this.index !== true || !cell?.matches("td.k-table-cell") || !table.contains(cell)) {
+        return;
+      }
+
+      const header = table.tHead?.rows[0]?.cells[cell.cellIndex];
+      if (header?.matches(".k-table-header")) {
+        header.classList.add("k-table-focus-position");
+      }
+
+      const rowIndex = cell.parentElement?.querySelector(":scope > .k-table-index-column");
+      rowIndex?.classList.add("k-table-focus-position");
     },
     updateHorizontalScroll() {
       const scroll = this.$refs.tableScroll;

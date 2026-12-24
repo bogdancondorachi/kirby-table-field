@@ -41,10 +41,10 @@ class TableField extends InputField
   protected bool $import = true;
 
   /**
-   * Start number of the index column or `false` to hide it
+   * Show indexes for both axes, one axis or neither
    */
-  #[Prop]
-  protected bool|int $index = 1;
+  #[Prop(setter: 'setIndex')]
+  protected bool|string $index = true;
 
   /**
    * Number of data rows to display per page
@@ -123,9 +123,18 @@ class TableField extends InputField
     return $this->import;
   }
 
-  public function index(): bool|int
+  public function index(): bool|string
   {
     return $this->index;
+  }
+
+  protected function setIndex(mixed $index): void
+  {
+    if (is_bool($index) === false && in_array($index, ['columns', 'rows'], true) === false) {
+      throw new InvalidArgumentException('Index must be a boolean, "columns", or "rows".');
+    }
+
+    $this->index = $index;
   }
 
   public function limit(): int|null

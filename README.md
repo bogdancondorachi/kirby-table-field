@@ -59,7 +59,7 @@ fields:
 | headers    | `bool`          | `true`  | Toggles the header row in the table                                   |
 | help       | `string`        | `-`     | Optional help text below the field                                    |
 | import     | `bool`          | `true`  | Toggles importing the table from a CSV file                           |
-| index      | `int`, `bool`   | `1`     | Specifies the starting index. If `false`, hides the index column and disables drag-and-drop sorting; menu-based reordering remains available when enabled by `sortable`. |
+| index      | `bool`, `string` | `true` | Show indexes for both axes (`true`), neither (`false`), or only `columns` or `rows`. Hiding an axis index disables dragging on that axis; menu-based reordering remains available when enabled by `sortable`. |
 | label      | `string`        | `-`     | Set the label above the field                                         |
 | limit      | `int`           | `-`     | Maximum data rows per page; `0` or unset disables pagination          |
 | marks      | `bool`, `array` | `true`  | Set the allowed HTML formats. Activate/deactivate them all by passing `true`/`false`                                                                                                          |

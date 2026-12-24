@@ -1089,6 +1089,179 @@ test("reorders with menus when the index is hidden", async ({ page }) => {
   await expect(cells(1)).toHaveText(["Details", "First"]);
 });
 
+for (const [fixture, columnIndex, rowIndex, columnDrag, rowDrag] of [
+  ["example", true, true, true, true],
+  [
+    "index-columns",
+    true,
+    false,
+    true,
+    false,
+  ],
+  ["index-rows", false, true, false, true],
+  ["noindex", false, false, false, false],
+  ["unsortable", true, true, false, false],
+  [
+    "index-columns-sortable-rows",
+    true,
+    false,
+    false,
+    false,
+  ],
+  [
+    "index-rows-sortable-columns",
+    false,
+    true,
+    false,
+    false,
+  ],
+]) {
+  test(`shows indexes and drag handles for ${fixture}`, async ({ page }) => {
+    await page.goto(`/panel/pages/${fixture}`);
+
+    const field = page.locator(".k-table-field");
+    const headers = field.locator("thead .k-table-header");
+    const rows = field.locator("tbody tr:has(.k-table-cell)");
+    await expect(headers.locator(".k-table-column-index")).toHaveCount(columnIndex ? 2 : 0);
+    await expect(rows.locator(".k-table-index")).toHaveCount(rowIndex ? 2 : 0);
+    await expect(headers.locator(".k-table-sort-handle")).toHaveCount(columnDrag ? 2 : 0);
+    await expect(rows.locator(".k-table-sort-handle")).toHaveCount(rowDrag ? 2 : 0);
+    const numberedPlaceholder = !columnIndex && rowIndex;
+    await expect(headers.nth(0).locator("input")).toHaveAttribute("placeholder", numberedPlaceholder ? "Column 1" : "Column");
+    await expect(headers.nth(1).locator("input")).toHaveAttribute("placeholder", numberedPlaceholder ? "Column 2" : "Column");
+
+    if (columnIndex) {
+      const first = headers.first();
+      const number = first.locator(".k-table-column-index");
+      await expect(headers.locator(".k-table-column-index")).toHaveText(["A", "B"]);
+      await first.hover();
+      if (columnDrag) {
+        await expect(number).toBeHidden();
+        await expect(first.locator(".k-table-sort-handle")).toBeVisible();
+      } else {
+        await expect(number).toBeVisible();
+      }
+    }
+    if (rowIndex) {
+      await expect(rows.locator(".k-table-index")).toHaveText(["1", "2"]);
+    }
+  });
+}
+
+test("labels columns alphabetically beyond Z", async ({ page }) => {
+  await page.goto("/panel/pages/column-labels");
+
+  const indexes = page.locator(".k-table-field thead .k-table-column-index");
+  await expect(indexes).toHaveCount(28);
+  await expect(indexes.nth(0)).toHaveText("A");
+  await expect(indexes.nth(25)).toHaveText("Z");
+  await expect(indexes.nth(26)).toHaveText("AA");
+  await expect(indexes.nth(27)).toHaveText("AB");
+
+  for (const index of [0, 26]) {
+    const header = page.locator(".k-table-field thead .k-table-header").nth(index);
+    const control = header.locator(".k-table-column-control");
+    const title = header.locator("input");
+    await control.scrollIntoViewIfNeeded();
+    await page.mouse.move(0, 0);
+    const before = await control.boundingBox();
+    const titleBefore = await title.boundingBox();
+    expect(before).not.toBeNull();
+    expect(titleBefore).not.toBeNull();
+    await header.hover();
+    await expect(header.locator(".k-table-sort-handle")).toBeVisible();
+    const after = await control.boundingBox();
+    const titleAfter = await title.boundingBox();
+    expect(after).not.toBeNull();
+    expect(titleAfter).not.toBeNull();
+    expect(Math.abs(after.width - before.width)).toBeLessThan(0.5);
+    expect(Math.abs(titleAfter.x - titleBefore.x)).toBeLessThan(0.5);
+  }
+});
+
+test("colors column indexes and titles according to header settings", async ({ page }) => {
+  for (const [fixture, titleSelector, titleColor] of [
+    [
+      "example",
+      "input",
+      "rgb(30, 30, 30)",
+    ],
+    [
+      "headerless",
+      ".k-text",
+      "rgb(100, 100, 100)",
+    ],
+  ]) {
+    await page.goto(`/panel/pages/${fixture}`);
+    await page.mouse.move(0, 0);
+
+    const header = page.locator(".k-table-field thead .k-table-header").first();
+    await header.evaluate((element) => {
+      element.style.setProperty("--color-text", "rgb(30, 30, 30)");
+      element.style.setProperty("--color-text-dimmed", "rgb(100, 100, 100)");
+    });
+    await expect(header.locator(".k-table-column-index")).toHaveCSS("color", "rgb(100, 100, 100)");
+    await expect(header.locator(titleSelector)).toHaveCSS("color", titleColor);
+  }
+});
+
+test("hides header numbers when headers are disabled", async ({ page }) => {
+  for (const fixture of ["headerless", "headerless-noindex"]) {
+    await page.goto(`/panel/pages/${fixture}`);
+    await expect(page.locator(".k-table-field thead .k-table-header .k-text")).toHaveText(["Column", "Column"]);
+  }
+});
+
+for (const [fixture, hasRowIndex, highlightPosition] of [
+  ["example", true, true],
+  ["index-columns", false, false],
+  ["index-rows", true, false],
+  ["noindex", false, false],
+]) {
+  test(`highlights the focused cell position: ${fixture}`, async ({ page }) => {
+    await page.goto(`/panel/pages/${fixture}`);
+
+    const field = page.locator(".k-table-field");
+    const table = field.locator(".k-table");
+    const headers = field.locator("thead .k-table-header");
+    const rows = field.locator("tbody tr:has(.k-table-cell)");
+    const background = /^linear-gradient\(rgb\(48, 96, 144\), rgb\(48, 96, 144\)\)(?:, none)?$/;
+    await table.evaluate(element => element.style.setProperty("--table-color-hover", "rgb(48, 96, 144)"));
+
+    await rows.nth(1).locator(".k-table-cell").nth(1).locator("[contenteditable=true]").click();
+    await page.mouse.move(0, 0);
+    await expect(headers.nth(1)).toHaveCSS("background-image", highlightPosition ? background : "none");
+    await expect(headers.nth(0)).toHaveCSS("background-image", "none");
+    for (const cell of await rows.locator(".k-table-cell, .k-table-options-column").all()) {
+      await expect(cell).toHaveCSS("background-image", "none");
+    }
+    if (hasRowIndex) {
+      await expect(rows.nth(0).locator(".k-table-index-column")).toHaveCSS("background-image", "none");
+      await expect(rows.nth(1).locator(".k-table-index-column")).toHaveCSS("background-image", highlightPosition ? background : "none");
+    }
+
+    await rows.nth(0).locator(".k-table-cell").nth(0).locator("[contenteditable=true]").click();
+    await page.mouse.move(0, 0);
+    await expect(headers.nth(0)).toHaveCSS("background-image", highlightPosition ? background : "none");
+    await expect(headers.nth(1)).toHaveCSS("background-image", "none");
+    if (hasRowIndex) {
+      await expect(rows.nth(0).locator(".k-table-index-column")).toHaveCSS("background-image", highlightPosition ? background : "none");
+      await expect(rows.nth(1).locator(".k-table-index-column")).toHaveCSS("background-image", "none");
+    }
+    await expect(rows.nth(0).locator(".k-table-cell").nth(0)).toHaveCSS("background-image", "none");
+    await expect(rows.nth(0).locator(".k-table-cell").nth(1)).toHaveCSS("background-image", "none");
+    await expect(rows.nth(1).locator(".k-table-cell").nth(0)).toHaveCSS("background-image", "none");
+    await expect(rows.nth(1).locator(".k-table-cell").nth(1)).toHaveCSS("background-image", "none");
+    await field.getByRole("button", { name: "Column", exact: true }).focus();
+    await expect(field.locator(".k-table-focus-position")).toHaveCount(0);
+    await expect(headers.nth(0)).toHaveCSS("background-image", "none");
+    if (hasRowIndex) {
+      await expect(rows.nth(0).locator(".k-table-index-column")).toHaveCSS("background-image", "none");
+    }
+    await expect(rows.nth(0).locator(".k-table-cell").nth(0)).toHaveCSS("background-image", "none");
+  });
+}
+
 test("hides move actions when sorting is disabled", async ({ page }) => {
   for (const name of ["unsortable", "noindex-unsortable"]) {
     await page.goto(`/panel/pages/${name}`);
@@ -1111,6 +1284,43 @@ test("hides move actions when sorting is disabled", async ({ page }) => {
     }
   }
 });
+
+for (const fixture of ["example", "index-columns"]) {
+  test(`shows column handles when hovering cells: ${fixture}`, async ({ page }) => {
+    await page.goto(`/panel/pages/${fixture}`);
+
+    const field = page.locator(".k-table-field");
+    const headers = field.locator("thead .k-table-header");
+    const rows = field.locator("tbody tr:has(.k-table-cell)");
+    const firstHandle = headers.nth(0).locator(".k-table-sort-handle");
+    const secondHandle = headers.nth(1).locator(".k-table-sort-handle");
+
+    await rows.nth(0).locator(".k-table-cell").nth(0).hover();
+    await expect(firstHandle).toBeVisible();
+    await expect(headers.nth(0).locator(".k-table-column-index")).toBeHidden();
+    await expect(secondHandle).toBeHidden();
+
+    await rows.nth(1).locator(".k-table-cell").nth(1).hover();
+    await expect(firstHandle).toBeHidden();
+    await expect(headers.nth(0).locator(".k-table-column-index")).toBeVisible();
+    await expect(secondHandle).toBeVisible();
+
+    await page.mouse.move(0, 0);
+    await expect(secondHandle).toBeHidden();
+    await expect(headers.nth(1).locator(".k-table-column-index")).toBeVisible();
+
+    await moveWithKeyboard(
+      page,
+      headers.first().getByRole("button", { name: "Options", exact: true }),
+      "Move right",
+      "Move left",
+    );
+    await expect(headers.nth(1).locator("input")).toHaveValue("Name");
+    await rows.first().locator(".k-table-cell").nth(1).hover();
+    await expect(firstHandle).toBeHidden();
+    await expect(secondHandle).toBeVisible();
+  });
+}
 
 for (const [fixture, axis, hasIndex] of [
   ["sortable-columns", "columns", true],
@@ -1179,6 +1389,8 @@ test("does not enable sorting on a disabled field", async ({ page }) => {
 for (const [fixture, axis] of [
   ["sortable-columns", "column"],
   ["sortable-rows", "row"],
+  ["index-columns", "column"],
+  ["index-rows", "row"],
 ]) {
   test(`drags the enabled ${axis} axis: ${fixture}`, async ({ page }) => {
     await page.goto(`/panel/pages/${fixture}`);
@@ -1364,6 +1576,43 @@ for (const type of ["column", "row"]) {
     expect(toolbarErrors).toEqual([]);
   });
 }
+
+test("hides column sort handles while dragging a row", async ({ page }) => {
+  await page.goto("/panel/pages/example");
+
+  const field = page.locator(".k-table-field");
+  const header = field.locator("thead .k-table-header").first();
+  const columnHandle = header.locator(".k-table-sort-handle");
+  const columnIndex = header.locator(".k-table-column-index");
+  const row = field.locator("tbody tr").first();
+  const rowHandle = row.locator(".k-table-sort-handle");
+
+  await waitForSortable(page, ".k-table-field tbody.k-draggable");
+  await header.hover();
+  await expect(columnHandle).toBeVisible();
+  await expect(columnIndex).toBeHidden();
+  const target = await header.boundingBox();
+  await row.hover();
+  await rowHandle.hover();
+  const start = await rowHandle.boundingBox();
+  expect(start).not.toBeNull();
+  expect(target).not.toBeNull();
+
+  const x = start.x + start.width / 2;
+  const y = start.y + start.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x, y + 15, { steps: 5 });
+  await expect(field.locator(".k-table-row-ghost-outline")).toBeVisible();
+  await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2, { steps: 10 });
+  await expect.poll(() => header.evaluate(element => element.matches(":hover"))).toBe(true);
+  await expect(columnHandle).toBeHidden();
+  await expect(columnIndex).toBeVisible();
+  await page.mouse.up();
+
+  await expect(columnHandle).toBeVisible();
+  await expect(columnIndex).toBeHidden();
+});
 
 test("hides row sort handles while dragging a column", async ({ page }) => {
   await page.goto("/panel/pages/example");

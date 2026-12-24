@@ -174,6 +174,10 @@ export default async function setup() {
         ["headers: false"],
       ],
       [
+        "headerless-noindex",
+        ["headers: false", "index: false"],
+      ],
+      [
         "paginated",
         ["limit: 2"],
         false,
@@ -239,6 +243,30 @@ export default async function setup() {
       [
         "noindex-sortable-rows",
         ["index: false", "sortable: rows"],
+      ],
+      [
+        "index-columns",
+        ["index: columns"],
+      ],
+      [
+        "index-rows",
+        ["index: rows"],
+      ],
+      [
+        "column-labels",
+        [],
+        false,
+        JSON.stringify([
+          Array.from({ length: 28 }, (_, index) => `Column ${index + 1}`),
+        ]),
+      ],
+      [
+        "index-columns-sortable-rows",
+        ["index: columns", "sortable: rows"],
+      ],
+      [
+        "index-rows-sortable-columns",
+        ["index: rows", "sortable: columns"],
       ],
       [
         "disabled-sortable-columns",

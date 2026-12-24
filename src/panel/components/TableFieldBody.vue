@@ -27,7 +27,7 @@
           data-mobile="true"
           class="k-table-index-column"
         >
-          <div class="k-table-index" v-text="index + rowIndex" />
+          <div class="k-table-index" v-text="rowIndex + 1" />
 
           <k-sort-handle
             v-if="isSortable && rows.length > 1"
@@ -90,7 +90,6 @@ export default {
     empty: String,
     hasIndexColumn: Boolean,
     hasOptions: Boolean,
-    index: [Number, Boolean],
     isSortable: Boolean,
     marks: [Boolean, Array],
     pageLimit: Number,
