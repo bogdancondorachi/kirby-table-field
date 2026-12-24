@@ -39,7 +39,7 @@ export default async function setup() {
       "",
     ].join("\n"));
 
-    for (const [name, settings, empty] of [
+    for (const [name, settings, empty, fixtureTable] of [
       [
         "empty",
         [],
@@ -174,6 +174,28 @@ export default async function setup() {
         ["headers: false"],
       ],
       [
+        "paginated",
+        ["limit: 2"],
+        false,
+        "[[\"Name\",\"Description\"],[\"One\",\"1\"],[\"Two\",\"2\"],[\"Three\",\"3\"],[\"Four\",\"4\"],[\"Five\",\"5\"]]",
+      ],
+      [
+        "paginated-single",
+        ["limit: 1"],
+      ],
+      [
+        "paginated-prepend",
+        ["limit: 1", "prepend: rows"],
+      ],
+      [
+        "paginated-headerless",
+        ["headers: false", "limit: 1"],
+      ],
+      [
+        "paginated-unsortable",
+        ["limit: 1", "sortable: false"],
+      ],
+      [
         "prepend-false",
         ["prepend: false"],
       ],
@@ -237,7 +259,7 @@ export default async function setup() {
         "",
         "----",
         "",
-        empty ? "Table: []" : "Table: [[\"Name\",\"Description\"],[\"First\",\"Details\"],[\"Second\",\"More details\"]]",
+        `Table: ${fixtureTable ?? (empty ? "[]" : "[[\"Name\",\"Description\"],[\"First\",\"Details\"],[\"Second\",\"More details\"]]")}`,
         "",
       ].join("\n"));
       writeFileSync(join(root, "site", "blueprints", "pages", `${name}.yml`), [

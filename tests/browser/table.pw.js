@@ -53,6 +53,30 @@ async function moveWithKeyboard(page, toggle, action, disabledAction) {
   await page.keyboard.press("Enter");
 }
 
+async function moveToRowPlaceholder(page, field, target, outsideX) {
+  const placeholder = field.locator(".k-table-row-ghost-outline");
+  await expect(placeholder).toBeVisible();
+
+  const targetBounds = await target.boundingBox();
+  const placeholderBounds = await placeholder.boundingBox();
+  expect(targetBounds).not.toBeNull();
+  expect(placeholderBounds).not.toBeNull();
+  expect(placeholderBounds.y).toBeGreaterThanOrEqual(targetBounds.y + targetBounds.height - 1);
+
+  const x = placeholderBounds.x + placeholderBounds.width / 2;
+  const y = placeholderBounds.y + placeholderBounds.height / 2;
+  if (outsideX !== undefined) {
+    await page.mouse.move(outsideX, y, { steps: 10 });
+  }
+  await page.mouse.move(x, y, { steps: 20 });
+
+  const finalTargetBounds = await target.boundingBox();
+  const finalPlaceholderBounds = await placeholder.boundingBox();
+  expect(finalTargetBounds).not.toBeNull();
+  expect(finalPlaceholderBounds).not.toBeNull();
+  expect(finalPlaceholderBounds.y).toBeGreaterThanOrEqual(finalTargetBounds.y + finalTargetBounds.height - 1);
+}
+
 test("starts empty and saves a table built one column at a time", async ({ page }) => {
   await page.goto("/panel/pages/empty");
 
@@ -193,6 +217,301 @@ test("preserves explicit insert positions when prepend is enabled", async ({ pag
   await expect(cells(0)).toHaveText(["First", "", "Details"]);
   await expect(cells(1)).toHaveText(["", "", ""]);
   await expect(cells(2)).toHaveText(["Second", "", "More details"]);
+});
+
+test("paginates data rows while retaining edits and global row actions", async ({ page }) => {
+  await page.goto("/panel/pages/paginated");
+
+  const field = page.locator(".k-table-field");
+  const rows = field.locator("tbody tr:has(.k-table-cell)");
+  const cells = index => rows.nth(index).locator("[contenteditable=true]");
+  const pagination = field.locator(".k-table-pagination");
+  await expect(pagination).toContainText("1-2 / 5");
+  await expect(rows).toHaveCount(2);
+  await expect(cells(0)).toHaveText(["One", "1"]);
+  await pagination.getByRole("button", { name: "Next", exact: true }).click();
+  await expect(pagination).toContainText("3-4 / 5");
+  await expect(rows.first().locator(".k-table-index")).toHaveText("3");
+  await expect(cells(0)).toHaveText(["Three", "3"]);
+  await cells(0).first().fill("Updated");
+  await moveWithKeyboard(page, rows.first().getByRole("button", { name: "Options", exact: true }), "Move up");
+  await expect(pagination).toContainText("1-2 / 5");
+  await expect(cells(1)).toHaveText(["Updated", "3"]);
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
+  await page.reload();
+  await expect(cells(1)).toHaveText(["Updated", "3"]);
+  await pagination.getByRole("button", { name: "Next", exact: true }).click();
+  await expect(cells(0)).toHaveText(["Two", "2"]);
+});
+
+for (const [fixture, expectedPage] of [
+  ["paginated-single", "3 / 3"],
+  ["paginated-prepend", "1 / 3"],
+]) {
+  test(`shows a newly added row on its page: ${fixture}`, async ({ page }) => {
+    await page.goto(`/panel/pages/${fixture}`);
+
+    const field = page.locator(".k-table-field");
+    const pagination = field.locator(".k-table-pagination");
+    await field.getByRole("button", { name: "Row", exact: true }).click();
+    await expect(pagination).toContainText(expectedPage);
+    const row = field.locator("tbody tr:has(.k-table-cell)");
+    await expect(row).toHaveCount(1);
+    await row.locator("[contenteditable=true]").first().fill("New");
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
+    await page.reload();
+    if (fixture === "paginated-single") {
+      await pagination.getByRole("button", { name: "Next", exact: true }).click();
+      await pagination.getByRole("button", { name: "Next", exact: true }).click();
+    }
+    await expect(row.locator("[contenteditable=true]").first()).toHaveText("New");
+  });
+}
+
+test("paginates headerless tables and keeps sorting disabled when configured", async ({ page }) => {
+  await page.goto("/panel/pages/paginated-headerless");
+  const field = page.locator(".k-table-field");
+  const row = field.locator("tbody tr:has(.k-table-cell)");
+  const pagination = field.locator(".k-table-pagination");
+  await expect(row.locator("[contenteditable=true]")).toHaveText(["Name", "Description"]);
+  await pagination.getByRole("button", { name: "Next", exact: true }).click();
+  await expect(row.locator("[contenteditable=true]")).toHaveText(["First", "Details"]);
+
+  await page.goto("/panel/pages/paginated-unsortable");
+  await expect(field.locator(".k-table-sort-handle")).toHaveCount(0);
+  await expect(field.locator("tbody.k-draggable")).toHaveCount(0);
+});
+
+test("returns to the previous page when the last row on a page is deleted", async ({ page }) => {
+  await page.goto("/panel/pages/paginated");
+
+  const field = page.locator(".k-table-field");
+  const pagination = field.locator(".k-table-pagination");
+  const rows = field.locator("tbody tr:has(.k-table-cell)");
+  await pagination.getByRole("button", { name: "Next", exact: true }).click();
+  await pagination.getByRole("button", { name: "Next", exact: true }).click();
+  await expect(pagination).toContainText("5-5 / 5");
+  await rows.first().getByRole("button", { name: "Options", exact: true }).click();
+  await page.locator("dialog.k-dropdown-content[open]").getByRole("button", { name: "Delete", exact: true }).click();
+  await page.locator("form.k-dialog").filter({ hasText: "Do you really want to delete this row?" }).getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(pagination).toContainText("3-4 / 4");
+  await expect(rows.first().locator("[contenteditable=true]")).toHaveText(["Three", "3"]);
+});
+
+test("drags a row to a position on another page", async ({ page }) => {
+  await page.goto("/panel/pages/paginated");
+
+  const field = page.locator(".k-table-field");
+  const pagination = field.locator(".k-table-pagination");
+  const rows = field.locator("tbody tr:has(.k-table-cell):visible");
+  await expect(pagination).not.toHaveClass(/k-table-pagination-(prev|next)-zone/);
+  await waitForSortable(page, ".k-table-field tbody.k-draggable");
+  await rows.first().hover();
+  const handle = rows.first().locator(".k-table-sort-handle");
+  await handle.hover();
+  const start = await handle.boundingBox();
+  const barBeforeDrag = await pagination.boundingBox();
+  const next = await pagination.getByRole("button", { name: "Next", exact: true }).boundingBox();
+  expect(start).not.toBeNull();
+  expect(barBeforeDrag).not.toBeNull();
+  expect(next).not.toBeNull();
+  await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2 + 15, { steps: 5 });
+  await expect(field.locator(".k-table-row-ghost-outline")).toBeVisible();
+  await expect(pagination).toHaveClass(/k-table-pagination-next-zone/);
+  await expect(pagination).not.toHaveClass(/k-table-pagination-prev-zone/);
+  const bar = await pagination.boundingBox();
+  expect(bar).not.toBeNull();
+  expect(Math.abs(bar.y - barBeforeDrag.y)).toBeLessThan(0.5);
+  expect(bar.x + bar.width * 0.9).toBeGreaterThan(next.x + next.width);
+  await page.mouse.move(bar.x + bar.width * 0.1, bar.y + bar.height / 2, { steps: 10 });
+  await page.waitForTimeout(700);
+  await expect(pagination).toContainText("1-2 / 5");
+  await expect(pagination).not.toHaveClass(/k-table-pagination-prev-active/);
+  await page.mouse.move(bar.x + bar.width * 0.9, bar.y + bar.height / 2, { steps: 10 });
+  await expect(pagination).toHaveClass(/k-table-pagination-next-active/);
+  const indicator = await pagination.evaluate((element) => {
+    const reference = document.createElement("span");
+    reference.style.cssText = "position:absolute;visibility:hidden;background:hsla(var(--color-blue-hs),var(--color-blue-l-300),0.65)";
+    element.append(reference);
+    const style = getComputedStyle(element, "::after");
+    const result = {
+      color: style.backgroundColor,
+      dropzoneColor: getComputedStyle(reference).backgroundColor,
+      blendMode: style.mixBlendMode,
+      outline: style.outlineStyle,
+      radius: style.borderRadius,
+      indicatorLayer: Number(style.zIndex),
+      detailsLayer: Number(getComputedStyle(element.querySelector(".k-pagination-details")).zIndex),
+    };
+    reference.remove();
+    return result;
+  });
+  expect(indicator.color).toBe(indicator.dropzoneColor);
+  expect(indicator.blendMode).toBe("normal");
+  expect(indicator.outline).toBe("none");
+  expect(Number.parseFloat(indicator.radius)).toBeGreaterThan(0);
+  expect(indicator.detailsLayer).toBeGreaterThan(indicator.indicatorLayer);
+  await expect(pagination).toContainText("3-4 / 5");
+  await moveToRowPlaceholder(page, field, rows.filter({ hasText: "Four" }));
+  await page.mouse.up();
+  await expect(pagination).not.toHaveClass(/k-table-pagination-(prev|next)-(zone|active)/);
+  await expect(pagination).toContainText("3-4 / 5");
+  await expect(rows.nth(0).locator("[contenteditable=true]")).toHaveText(["Four", "4"]);
+  await expect(rows.nth(1).locator("[contenteditable=true]")).toHaveText(["One", "1"]);
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
+  await page.reload();
+  await expect(rows.nth(0).locator("[contenteditable=true]")).toHaveText(["Two", "2"]);
+  await expect(rows.nth(1).locator("[contenteditable=true]")).toHaveText(["Three", "3"]);
+  await pagination.getByRole("button", { name: "Next", exact: true }).click();
+  await expect(rows.nth(0).locator("[contenteditable=true]")).toHaveText(["Four", "4"]);
+  await expect(rows.nth(1).locator("[contenteditable=true]")).toHaveText(["One", "1"]);
+});
+
+test("drags a row to the previous page with a one-row limit", async ({ page }) => {
+  await page.goto("/panel/pages/paginated-single");
+
+  const field = page.locator(".k-table-field");
+  const pagination = field.locator(".k-table-pagination");
+  const rows = field.locator("tbody tr:has(.k-table-cell):visible");
+  await pagination.getByRole("button", { name: "Next", exact: true }).click();
+  await expect(rows.first().locator("[contenteditable=true]")).toHaveText(["Second", "More details"]);
+  await waitForSortable(page, ".k-table-field tbody.k-draggable");
+  await rows.first().hover();
+  const handle = rows.first().locator(".k-table-sort-handle");
+  await handle.hover();
+  const start = await handle.boundingBox();
+  const previous = await pagination.getByRole("button", { name: "Previous", exact: true }).boundingBox();
+  expect(start).not.toBeNull();
+  expect(previous).not.toBeNull();
+  await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2 + 15, { steps: 5 });
+  const bar = await pagination.boundingBox();
+  expect(bar).not.toBeNull();
+  expect(bar.x + bar.width * 0.1).toBeLessThan(previous.x);
+  await page.mouse.move(bar.x + bar.width * 0.1, bar.y + bar.height / 2, { steps: 10 });
+  await expect(pagination).toHaveClass(/k-table-pagination-prev-active/);
+  expect(Number.parseFloat(await pagination.evaluate(element => getComputedStyle(element, "::before").borderRadius))).toBeGreaterThan(0);
+  await expect(pagination).toContainText("1 / 2");
+  const target = await rows.filter({ hasText: "First" }).boundingBox();
+  expect(target).not.toBeNull();
+  await page.mouse.move(target.x + target.width / 2, target.y + target.height * 0.2, { steps: 20 });
+  await page.mouse.up();
+  await expect(rows.first().locator("[contenteditable=true]")).toHaveText(["Second", "More details"]);
+  await pagination.getByRole("button", { name: "Next", exact: true }).click();
+  await expect(rows.first().locator("[contenteditable=true]")).toHaveText(["First", "Details"]);
+});
+
+for (const [direction, source, target, expected] of [
+  [
+    "next",
+    "One",
+    "Four",
+    ["Four", "One"],
+  ],
+  [
+    "previous",
+    "Three",
+    "One",
+    ["Three", "One"],
+  ],
+]) {
+  test(`drags a row to the ${direction} page from outside the table`, async ({ page }) => {
+    await page.goto("/panel/pages/paginated");
+
+    const field = page.locator(".k-table-field");
+    const table = field.locator(".k-table");
+    const pagination = field.locator(".k-table-pagination");
+    const rows = field.locator("tbody tr:has(.k-table-cell):visible");
+    if (direction === "previous") {
+      await pagination.getByRole("button", { name: "Next", exact: true }).click();
+    }
+
+    await waitForSortable(page, ".k-table-field tbody.k-draggable");
+    const sourceRow = rows.filter({ hasText: source });
+    await sourceRow.hover();
+    const handle = sourceRow.locator(".k-table-sort-handle");
+    await handle.hover();
+    const start = await handle.boundingBox();
+    const bounds = await table.boundingBox();
+    expect(start).not.toBeNull();
+    expect(bounds).not.toBeNull();
+    const x = direction === "next"
+      ? bounds.x + bounds.width + 10
+      : bounds.x - 10;
+    expect(x).toBeGreaterThan(0);
+    expect(x).toBeLessThan(page.viewportSize().width);
+
+    await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2 + 15, { steps: 5 });
+    await expect(field.locator(".k-table-row-ghost-outline")).toBeVisible();
+    await page.mouse.move(x, bounds.y - 5, { steps: 10 });
+    await page.waitForTimeout(700);
+    await expect(pagination).toContainText(direction === "next"
+      ? "1-2 / 5"
+      : "3-4 / 5");
+    await page.mouse.move(x, start.y + start.height / 2, { steps: 10 });
+    await expect(pagination).toContainText(direction === "next"
+      ? "3-4 / 5"
+      : "1-2 / 5");
+
+    if (direction === "next") {
+      await moveToRowPlaceholder(page, field, rows.filter({ hasText: target }), x);
+    } else {
+      const destination = await rows.filter({ hasText: target }).boundingBox();
+      expect(destination).not.toBeNull();
+      await page.mouse.move(destination.x + destination.width / 2, destination.y + destination.height * 0.2, { steps: 20 });
+    }
+    await page.waitForTimeout(700);
+    await expect(pagination).toContainText(direction === "next"
+      ? "3-4 / 5"
+      : "1-2 / 5");
+    await page.mouse.up();
+    await expect(rows.nth(0).locator("[contenteditable=true]").first()).toHaveText(expected[0]);
+    await expect(rows.nth(1).locator("[contenteditable=true]").first()).toHaveText(expected[1]);
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
+    await page.reload();
+    if (direction === "next") {
+      await pagination.getByRole("button", { name: "Next", exact: true }).click();
+    }
+    await expect(rows.nth(0).locator("[contenteditable=true]").first()).toHaveText(expected[0]);
+    await expect(rows.nth(1).locator("[contenteditable=true]").first()).toHaveText(expected[1]);
+  });
+}
+
+test("continues changing pages while dragging alongside the table", async ({ page }) => {
+  await page.goto("/panel/pages/paginated");
+
+  const field = page.locator(".k-table-field");
+  const pagination = field.locator(".k-table-pagination");
+  const rows = field.locator("tbody tr:has(.k-table-cell):visible");
+  await waitForSortable(page, ".k-table-field tbody.k-draggable");
+  await rows.first().hover();
+  const handle = rows.first().locator(".k-table-sort-handle");
+  await handle.hover();
+  const start = await handle.boundingBox();
+  const bounds = await field.locator(".k-table").boundingBox();
+  expect(start).not.toBeNull();
+  expect(bounds).not.toBeNull();
+  const x = bounds.x + bounds.width + 10;
+  expect(x).toBeLessThan(page.viewportSize().width);
+
+  await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2 + 15, { steps: 5 });
+  await page.mouse.move(x, start.y + start.height / 2, { steps: 10 });
+  await expect(pagination).toContainText("5-5 / 5");
+  await expect(pagination).not.toHaveClass(/k-table-pagination-next-active/);
+  await moveToRowPlaceholder(page, field, rows.filter({ hasText: "Five" }), x);
+  await page.mouse.up();
+  await expect(rows.first().locator("[contenteditable=true]").first()).toHaveText("One");
 });
 
 test("initializes and saves the configured minimum columns and rows", async ({ page }) => {

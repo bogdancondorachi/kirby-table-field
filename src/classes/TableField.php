@@ -47,6 +47,12 @@ class TableField extends InputField
   protected bool|int $index = 1;
 
   /**
+   * Number of data rows to display per page
+   */
+  #[Prop]
+  protected int|null $limit = null;
+
+  /**
    * Allowed writer marks in cells
    */
   #[Prop]
@@ -120,6 +126,15 @@ class TableField extends InputField
   public function index(): bool|int
   {
     return $this->index;
+  }
+
+  public function limit(): int|null
+  {
+    if ($this->limit !== null && $this->limit < 0) {
+      throw new InvalidArgumentException('Limit must be non-negative.');
+    }
+
+    return $this->limit;
   }
 
   public function marks(): array|bool

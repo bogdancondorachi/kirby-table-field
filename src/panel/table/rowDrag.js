@@ -4,7 +4,8 @@ function moveDraggedRowAtY(row, y, previousY) {
   const body = row.parentNode;
   const rows = Array.from(body.children)
     .filter(item => item.matches(".k-table-sortable-row")
-      && !item.classList.contains("k-table-row-fallback"));
+      && !item.classList.contains("k-table-row-fallback")
+      && item.getClientRects().length > 0);
   const first = rows[0];
   const last = rows[rows.length - 1];
   const target = y < first.getBoundingClientRect().top
@@ -30,7 +31,7 @@ function moveDraggedRowAtY(row, y, previousY) {
   return true;
 }
 
-export function createRowDragController({ getRow, getScroll, onChange }) {
+export function createRowDragController({ getRow, getScroll, onChange, onPointerMove: onPointer }) {
   let pointerY = null;
 
   function onPointerMove(event) {
@@ -44,6 +45,7 @@ export function createRowDragController({ getRow, getScroll, onChange }) {
       return;
     }
 
+    onPointer(pointer);
     const previousY = pointerY;
     pointerY = pointer.clientY;
     const body = row.parentNode;

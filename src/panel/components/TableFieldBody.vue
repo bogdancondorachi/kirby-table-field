@@ -14,9 +14,12 @@
 
     <template v-else>
       <tr
-        v-for="(row, rowIndex) in rows"
+        v-for="{ row, rowIndex } in renderedRows"
+        v-show="isVisible(rowIndex) || rowIndex === draggedRowIndex"
         :key="'row-' + rowIndex"
         :class="[{ 'k-table-sortable-row': isSortable && rows.length > 1 }]"
+        :data-page-visible="isVisible(rowIndex) || rowIndex === draggedRowIndex"
+        :data-row-index="rowIndex"
         :data-sortable="isSortable && rows.length > 1"
       >
         <td
@@ -79,12 +82,21 @@ export default {
       type: Object,
       required: true,
     },
+    draggedRowIndex: {
+      type: Number,
+      default: null,
+    },
     empty: String,
     hasIndexColumn: Boolean,
     hasOptions: Boolean,
     index: [Number, Boolean],
     isSortable: Boolean,
     marks: [Boolean, Array],
+    pageLimit: Number,
+    pageOffset: {
+      type: Number,
+      default: 0,
+    },
     rowOffset: {
       type: Number,
       required: true,
@@ -104,5 +116,18 @@ export default {
     "item-option",
     "update-cell",
   ],
+  computed: {
+    renderedRows() {
+      // Keep rows mounted while Sortable moves the dragged element between pages.
+      return this.rows
+        .map((row, rowIndex) => ({ row, rowIndex }))
+        .filter(({ rowIndex }) => this.draggedRowIndex !== null || this.isVisible(rowIndex));
+    },
+  },
+  methods: {
+    isVisible(index) {
+      return !this.pageLimit || (index >= this.pageOffset && index < this.pageOffset + this.pageLimit);
+    },
+  },
 };
 </script>

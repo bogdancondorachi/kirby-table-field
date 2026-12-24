@@ -57,7 +57,13 @@
         >
           {{ empty ?? $t('field.table.empty.columns') }}
         </k-empty>
-        <div v-show="columns.length > 0" ref="table" :aria-disabled="disabled" class="k-table">
+        <div
+          v-show="columns.length > 0"
+          ref="table"
+          :aria-disabled="disabled"
+          :class="{ 'k-table-paginated': isPaginated }"
+          class="k-table"
+        >
           <div
             ref="tableScroll"
             class="k-table-scroll"
@@ -98,12 +104,15 @@
                 :colspan="colspan"
                 :disabled="disabled"
                 :drag-options="rowDragOptions"
+                :dragged-row-index="draggedRowIndex"
                 :empty="empty"
                 :has-index-column="hasIndexColumn"
                 :has-options="hasOptions"
                 :index="index"
                 :is-sortable="canDragRows"
                 :marks="marks"
+                :page-limit="limit"
+                :page-offset="pageOffset"
                 :row-offset="rowOffset"
                 :row-options="rowOptions"
                 :rows="rows"
@@ -121,6 +130,22 @@
           <div v-if="focusOutlineStyle" :style="focusClipStyle" aria-hidden="true" class="k-table-focus-clip">
             <div :style="focusOutlineStyle" class="k-table-focus-outline" />
           </div>
+          <k-pagination
+            v-if="isPaginated"
+            ref="pagination"
+            :details="true"
+            :limit="limit"
+            :page="page"
+            :total="rows.length"
+            :class="{
+              'k-table-pagination-prev-zone': draggedRowIndex !== null && page > 1,
+              'k-table-pagination-next-zone': draggedRowIndex !== null && page * limit < rows.length,
+              'k-table-pagination-prev-active': dragPageDirection === -1,
+              'k-table-pagination-next-active': dragPageDirection === 1,
+            }"
+            class="k-table-pagination"
+            @paginate="page = $event.page"
+          />
         </div>
 
         <footer v-if="!disabled && columns.length > 0 && canAddRow">
@@ -198,6 +223,7 @@ export default {
       type: [Number, Boolean],
       default: 1,
     },
+    limit: Number,
     marks: {
       type: [Boolean, Array],
       default: true,
@@ -234,16 +260,22 @@ export default {
       draggedColumn: null,
       draggedCells: [],
       draggedRow: null,
+      draggedRowIndex: null,
+      dragPageDirection: 0,
+      dragPagePointer: null,
+      dragPageTimer: null,
       emptyColumnCount: 0,
       focusClipStyle: null,
       focusedCell: null,
       focusOutlineStyle: null,
       hasHorizontalScroll: false,
       moveAnnouncement: "",
+      page: 1,
       rowDrag: createRowDragController({
         getRow: () => this.draggedRow,
         getScroll: () => this.$refs.tableScroll,
         onChange: () => this.onRowDragChange(),
+        onPointerMove: pointer => this.onRowDragPointerMove(pointer),
       }),
       rowGhostStyle: null,
       table: normalizeTable(this.value),
@@ -315,6 +347,14 @@ export default {
     },
     hasOptions() {
       return !this.disabled && this.rows.length !== 0;
+    },
+    isPaginated() {
+      return this.limit > 0 && this.rows.length > this.limit;
+    },
+    pageOffset() {
+      return this.limit > 0
+        ? (this.page - 1) * this.limit
+        : 0;
     },
     rowOffset() {
       return this.hasHeaders === true
@@ -493,6 +533,7 @@ export default {
         }
 
         this.table = table;
+        this.clampPage();
         this.$nextTick(this.updateHorizontalScroll);
       }
     },
@@ -507,6 +548,8 @@ export default {
     this.tableResizeObserver.disconnect();
     this.columnDrag.stop();
     this.rowDrag.stop();
+    this.stopDragPagination();
+    this.dragPagePointer = null;
   },
   methods: {
     initializeTable() {
@@ -564,6 +607,7 @@ export default {
         moveColumn(this.table, index, target);
       } else {
         moveRow(this.table, index + this.rowOffset, target + this.rowOffset);
+        this.showRow(target);
       }
 
       this.moveAnnouncement = this.$t(`field.table.moved.${type}`, { position: target + 1, total: count });
@@ -572,7 +616,9 @@ export default {
         const selector = type === "column"
           ? "thead .k-table-header"
           : "tbody tr";
-        const item = this.$refs.table?.querySelectorAll(selector)[target];
+        const item = type === "row"
+          ? this.$refs.table?.querySelector(`${selector}[data-row-index="${target}"]`)
+          : this.$refs.table?.querySelectorAll(selector)[target];
         item?.querySelector(".k-options-dropdown-toggle")?.focus();
       });
     },
@@ -593,8 +639,10 @@ export default {
         const row = Array.from({ length: this.columns.length }).fill("");
         if (this.prepend === true || this.prepend === "rows") {
           this.table.splice(this.rowOffset, 0, row);
+          this.showRow(0);
         } else {
           this.table.push(row);
+          this.showRow(this.rows.length - 1);
         }
       }
 
@@ -616,6 +664,7 @@ export default {
         }
       } else if (type === "row") {
         this.table.splice(insertIndex, 0, Array.from({ length: this.columns.length }).fill(""));
+        this.showRow(insertIndex - this.rowOffset);
       }
 
       this.update();
@@ -630,6 +679,7 @@ export default {
       } else if (type === "row") {
         const currentIndex = index + this.rowOffset;
         this.table.splice(currentIndex, 0, [...this.table[currentIndex]]);
+        this.showRow(index);
       }
 
       this.update();
@@ -689,8 +739,20 @@ export default {
       this.update();
     },
     update() {
+      this.clampPage();
       this.$emit("input", this.table.map(row => [...row]));
       this.$nextTick(this.updateHorizontalScroll);
+    },
+    clampPage() {
+      const lastPage = this.limit > 0
+        ? Math.max(1, Math.ceil(this.rows.length / this.limit))
+        : 1;
+      this.page = Math.min(this.page, lastPage);
+    },
+    showRow(index) {
+      if (this.limit > 0) {
+        this.page = Math.floor(index / this.limit) + 1;
+      }
     },
     onImportFile(event) {
       readCsvFile(
@@ -802,6 +864,7 @@ export default {
         }
       } else if (type === "row") {
         this.draggedRow = event.item;
+        this.draggedRowIndex = Number(event.item.dataset.rowIndex);
         this.rowDrag.start(event.originalEvent);
         this.tableResizeObserver.observe(this.draggedRow);
         this.updateRowGhost();
@@ -810,6 +873,16 @@ export default {
     },
     onDragEnd(event, type) {
       const { oldIndex: rawOldIndex, newIndex: rawNewIndex } = event;
+      const sourceRowIndex = this.draggedRowIndex;
+      let targetRowIndex = null;
+
+      if (type === "row" && event.from && event.item) {
+        const rowElements = Array.from(event.from.children)
+          .filter(row => row.hasAttribute("data-row-index") && !row.classList.contains("k-table-row-fallback"));
+        targetRowIndex = rowElements.length === this.rows.length
+          ? rowElements.indexOf(event.item)
+          : this.pageOffset + rawNewIndex;
+      }
 
       this.$nextTick(this.updateFocusOutline);
       restoreDraggedCells(this.draggedCells);
@@ -822,6 +895,7 @@ export default {
         this.columnGhostStyle = null;
       } else if (type === "row" && this.draggedRow) {
         this.rowDrag.stop();
+        this.stopDragPagination();
         this.tableResizeObserver.unobserve(this.draggedRow);
         this.draggedRow = null;
         this.rowGhostStyle = null;
@@ -830,32 +904,44 @@ export default {
       // Put the dragged element back where Vue expects it,
       // the new order gets rendered from the updated table data
       if (event.from && event.item) {
-        event.from.insertBefore(event.item, this.dragNextSibling);
+        const nextRow = type === "row" && sourceRowIndex !== null
+          ? Array.from(event.from.children).find(row =>
+            row.dataset.rowIndex === String(sourceRowIndex + 1)
+            && !row.classList.contains("k-table-row-fallback")) ?? null
+          : this.dragNextSibling;
+        event.from.insertBefore(event.item, nextRow);
       }
 
       this.dragNextSibling = null;
+      this.draggedRowIndex = null;
+
+      if (type === "row") {
+        if (sourceRowIndex !== null && Number.isInteger(targetRowIndex)
+          && targetRowIndex >= 0 && targetRowIndex < this.rows.length) {
+          if (sourceRowIndex !== targetRowIndex) {
+            moveRow(this.table, sourceRowIndex + this.rowOffset, targetRowIndex + this.rowOffset);
+            this.update();
+          }
+          this.showRow(targetRowIndex);
+        }
+        return;
+      }
 
       if (rawOldIndex === undefined || rawNewIndex === undefined || rawOldIndex === rawNewIndex) {
         return;
       }
 
-      if (type === "column" || type === "row") {
-        const isColumn = type === "column";
-        const offset = isColumn && this.hasIndexColumn === true
+      if (type === "column") {
+        const offset = this.hasIndexColumn === true
           ? 1
           : 0;
-        const count = isColumn ? this.columns.length : this.rows.length;
-        const indices = sortableIndices(rawOldIndex, rawNewIndex, count, offset);
+        const indices = sortableIndices(rawOldIndex, rawNewIndex, this.columns.length, offset);
 
         if (!indices) {
           return;
         }
 
-        if (isColumn) {
-          moveColumn(this.table, indices.from, indices.to);
-        } else {
-          moveRow(this.table, indices.from + this.rowOffset, indices.to + this.rowOffset);
-        }
+        moveColumn(this.table, indices.from, indices.to);
       }
 
       this.update();
@@ -870,6 +956,91 @@ export default {
     onRowDragChange() {
       this.updateRowGhost();
       this.updateFocusOutline();
+    },
+    onRowDragPointerMove(pointer) {
+      this.dragPagePointer = { clientX: pointer.clientX, clientY: pointer.clientY };
+      const direction = this.dragPageDirectionAt(this.dragPagePointer);
+
+      if (direction === this.dragPageDirection) {
+        return;
+      }
+
+      this.stopDragPagination();
+      if (direction !== 0) {
+        this.dragPageDirection = direction;
+        this.scheduleDragPage();
+      }
+    },
+    dragPageDirectionAt(pointer) {
+      const pagination = this.$refs.pagination?.$el;
+      if (!pagination || !pointer) {
+        return 0;
+      }
+
+      const table = this.$refs.table.getBoundingClientRect();
+      const bar = pagination.getBoundingClientRect();
+      const alongsideTable = pointer.clientY >= table.top && pointer.clientY <= table.bottom;
+      const insideBar = pointer.clientX >= bar.left && pointer.clientX <= bar.right
+        && pointer.clientY >= bar.top && pointer.clientY <= bar.bottom;
+      let direction = 0;
+
+      if (alongsideTable && pointer.clientX < table.left) {
+        direction = -1;
+      } else if (alongsideTable && pointer.clientX > table.right) {
+        direction = 1;
+      } else if (insideBar) {
+        direction = pointer.clientX < bar.left + bar.width / 2
+          ? -1
+          : 1;
+      }
+
+      if ((direction === -1 && this.page === 1)
+        || (direction === 1 && this.page * this.limit >= this.rows.length)) {
+        return 0;
+      }
+
+      return direction;
+    },
+    scheduleDragPage() {
+      this.dragPageTimer = setTimeout(() => {
+        const lastPage = Math.ceil(this.rows.length / this.limit);
+        const page = this.page + this.dragPageDirection;
+        if (!this.draggedRow || page < 1 || page > lastPage
+          || this.dragPageDirectionAt(this.dragPagePointer) !== this.dragPageDirection) {
+          this.stopDragPagination();
+          return;
+        }
+
+        this.page = page;
+        this.$nextTick(() => {
+          if (!this.draggedRow || this.page !== page) {
+            return;
+          }
+
+          const body = this.draggedRow.parentNode;
+          const pageRows = Array.from(body.children).filter((row) => {
+            const index = Number(row.dataset.rowIndex);
+            return row !== this.draggedRow && row.hasAttribute("data-row-index")
+              && !row.classList.contains("k-table-row-fallback")
+              && index >= this.pageOffset && index < this.pageOffset + this.limit;
+          });
+          const lastRow = pageRows[pageRows.length - 1];
+          if (lastRow) {
+            body.insertBefore(this.draggedRow, lastRow.nextSibling);
+            this.onRowDragChange();
+          }
+        });
+        if (page + this.dragPageDirection < 1 || page + this.dragPageDirection > lastPage) {
+          this.stopDragPagination();
+        } else {
+          this.scheduleDragPage();
+        }
+      }, 600);
+    },
+    stopDragPagination() {
+      clearTimeout(this.dragPageTimer);
+      this.dragPageTimer = null;
+      this.dragPageDirection = 0;
     },
     onSortHandlePointerDown(event) {
       if (event.button === 0 && event.target instanceof Element

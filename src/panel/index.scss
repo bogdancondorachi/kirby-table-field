@@ -201,6 +201,59 @@
   }
 }
 
+.k-table-field .k-table-paginated .k-table-scroll {
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+
+  tbody tr[data-page-visible="true"]:not(:has(~ tr[data-page-visible="true"]:not(.k-table-row-fallback))) > td {
+    border-block-end: 0;
+  }
+
+  &:not(.k-table-has-horizontal-scroll) tbody tr:last-child {
+    .k-table-index-column,
+    .k-table-options-column {
+      border-end-start-radius: 0;
+      border-end-end-radius: 0;
+    }
+  }
+}
+
+.k-table-field .k-table-pagination {
+  position: relative;
+  isolation: isolate;
+
+  &.k-table-pagination-prev-zone::before,
+  &.k-table-pagination-next-zone::after {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    display: none;
+    width: 50%;
+    border-radius: var(--rounded);
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  &.k-table-pagination-prev-zone::before {
+    inset-inline-start: 0;
+  }
+
+  &.k-table-pagination-next-zone::after {
+    inset-inline-end: 0;
+  }
+
+  &.k-table-pagination-prev-active::before,
+  &.k-table-pagination-next-active::after {
+    display: block;
+    background: hsla(var(--color-blue-hs), var(--color-blue-l-300), 0.65);
+  }
+
+  &:is(.k-table-pagination-prev-active, .k-table-pagination-next-active) > .k-button {
+    position: relative;
+    z-index: 2;
+  }
+}
+
 .k-table-field .k-table-scroll,
 .k-block-type-dataTable .k-table {
   overflow: auto;

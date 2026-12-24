@@ -61,6 +61,7 @@ fields:
 | import     | `bool`          | `true`  | Toggles importing the table from a CSV file                           |
 | index      | `int`, `bool`   | `1`     | Specifies the starting index. If `false`, hides the index column and disables drag-and-drop sorting; menu-based reordering remains available when enabled by `sortable`. |
 | label      | `string`        | `-`     | Set the label above the field                                         |
+| limit      | `int`           | `-`     | Maximum data rows per page; `0` or unset disables pagination          |
 | marks      | `bool`, `array` | `true`  | Set the allowed HTML formats. Activate/deactivate them all by passing `true`/`false`                                                                                                          |
 | maxColumns | `int`           | `-`     | Set the maximum allowed columns in the table                          |
 | maxRows    | `int`           | `-`     | Set the maximum allowed rows in the table                             |

@@ -79,6 +79,21 @@ final class ToTableIntegrationTest extends TestCase
     self::assertSame(3, $limited->props()['maxRows']);
   }
 
+  public function testPaginationLimitIsOptionalAndExported(): void
+  {
+    self::assertNull((new TableField())->props()['limit']);
+    self::assertSame(0, (new TableField(limit: 0))->props()['limit']);
+    self::assertSame(2, (new TableField(limit: 2))->props()['limit']);
+  }
+
+  public function testNegativePaginationLimitIsRejected(): void
+  {
+    $field = new TableField(limit: -1);
+
+    $this->expectException(\Kirby\Exception\InvalidArgumentException::class);
+    $field->props();
+  }
+
   public function testPrependSupportsBothAxesOrOneAxis(): void
   {
     self::assertFalse((new TableField())->props()['prepend']);
