@@ -39,92 +39,103 @@
       >
     </template>
 
-    <k-empty
-      v-if="columns.length === 0"
-      icon="table"
-      v-on="canInitialize ? { click: initializeTable } : {}"
+    <k-validator
+      :count="table.length === 0 ? 0 : columns.length"
+      :max="disabled ? null : maxColumns"
+      :min="disabled || table.length === 0 ? null : minColumns"
+      :required="required && !disabled"
     >
-      {{ empty ?? $t('field.table.empty.columns') }}
-    </k-empty>
-    <div v-show="columns.length > 0" ref="table" :aria-disabled="disabled" class="k-table">
-      <div
-        ref="tableScroll"
-        class="k-table-scroll"
-        :class="{ 'k-table-has-horizontal-scroll': hasHorizontalScroll }"
-        @focusin="onTableFocus"
-        @focusout="onTableFocus"
-        @scroll="onColumnScroll"
+      <k-validator
+        :count="rows.length"
+        :max="disabled ? null : maxRows"
+        :min="disabled || table.length === 0 ? null : minRows"
       >
-        <table
-          :data-disabled="disabled"
-          :data-indexed="hasIndexColumn"
-          :style="{
-            '--table-column-count': columns.length,
-            '--table-column-capacity': visibleColumnCapacity,
-            '--table-fixed-column-count': Number(hasIndexColumn) + Number(hasOptions),
-          }"
-          @pointerdown.capture="onSortHandlePointerDown"
-          @mousedown.capture="onSortHandlePointerDown"
+        <k-empty
+          v-if="columns.length === 0"
+          icon="table"
+          v-on="canInitialize ? { click: initializeTable } : {}"
         >
-          <TableFieldHeader
-            :align="hasAlignment"
-            :columns="columns"
-            :column-options="columnOptions"
-            :disabled="disabled"
-            :drag-options="columnDragOptions"
-            :has-headers="hasHeaders"
-            :has-index-column="hasIndexColumn"
-            :has-options="hasOptions"
-            :is-sortable="isSortable"
-            @drag-end="onDragEnd"
-            @drag-start="onDragStart"
-            @item-option="itemOption"
-            @update-cell="updateCell"
+          {{ empty ?? $t('field.table.empty.columns') }}
+        </k-empty>
+        <div v-show="columns.length > 0" ref="table" :aria-disabled="disabled" class="k-table">
+          <div
+            ref="tableScroll"
+            class="k-table-scroll"
+            :class="{ 'k-table-has-horizontal-scroll': hasHorizontalScroll }"
+            @focusin="onTableFocus"
+            @focusout="onTableFocus"
+            @scroll="onColumnScroll"
+          >
+            <table
+              :data-disabled="disabled"
+              :data-indexed="hasIndexColumn"
+              :style="{
+                '--table-column-count': columns.length,
+                '--table-column-capacity': visibleColumnCapacity,
+                '--table-fixed-column-count': Number(hasIndexColumn) + Number(hasOptions),
+              }"
+              @pointerdown.capture="onSortHandlePointerDown"
+              @mousedown.capture="onSortHandlePointerDown"
+            >
+              <TableFieldHeader
+                :align="hasAlignment"
+                :columns="columns"
+                :column-options="columnOptions"
+                :disabled="disabled"
+                :drag-options="columnDragOptions"
+                :has-headers="hasHeaders"
+                :has-index-column="hasIndexColumn"
+                :has-options="hasOptions"
+                :is-sortable="isSortable"
+                @drag-end="onDragEnd"
+                @drag-start="onDragStart"
+                @item-option="itemOption"
+                @update-cell="updateCell"
+              />
+
+              <TableFieldBody
+                :align="hasAlignment"
+                :colspan="colspan"
+                :disabled="disabled"
+                :drag-options="rowDragOptions"
+                :empty="empty"
+                :has-index-column="hasIndexColumn"
+                :has-options="hasOptions"
+                :index="index"
+                :is-sortable="isSortable"
+                :marks="marks"
+                :row-offset="rowOffset"
+                :row-options="rowOptions"
+                :rows="rows"
+                @drag-end="onDragEnd"
+                @drag-start="onDragStart"
+                @item-option="itemOption"
+                @update-cell="updateCell"
+              />
+            </table>
+          </div>
+          <div v-if="columnGhostStyle" aria-hidden="true" class="k-table-column-ghost-clip">
+            <div :style="columnGhostStyle" class="k-table-column-ghost-outline" />
+          </div>
+          <div v-if="rowGhostStyle" :style="rowGhostStyle" aria-hidden="true" class="k-table-row-ghost-outline" />
+          <div v-if="focusOutlineStyle" :style="focusClipStyle" aria-hidden="true" class="k-table-focus-clip">
+            <div :style="focusOutlineStyle" class="k-table-focus-outline" />
+          </div>
+        </div>
+
+        <footer v-if="!disabled && columns.length > 0 && canAddRow">
+          <k-button
+            :text="$t('field.table.row')"
+            icon="add"
+            size="xs"
+            variant="filled"
+            @click="add('row')"
           />
+        </footer>
 
-          <TableFieldBody
-            :align="hasAlignment"
-            :colspan="colspan"
-            :disabled="disabled"
-            :drag-options="rowDragOptions"
-            :empty="empty"
-            :has-index-column="hasIndexColumn"
-            :has-options="hasOptions"
-            :index="index"
-            :is-sortable="isSortable"
-            :marks="marks"
-            :row-offset="rowOffset"
-            :row-options="rowOptions"
-            :rows="rows"
-            @drag-end="onDragEnd"
-            @drag-start="onDragStart"
-            @item-option="itemOption"
-            @update-cell="updateCell"
-          />
-        </table>
-      </div>
-      <div v-if="columnGhostStyle" aria-hidden="true" class="k-table-column-ghost-clip">
-        <div :style="columnGhostStyle" class="k-table-column-ghost-outline" />
-      </div>
-      <div v-if="rowGhostStyle" :style="rowGhostStyle" aria-hidden="true" class="k-table-row-ghost-outline" />
-      <div v-if="focusOutlineStyle" :style="focusClipStyle" aria-hidden="true" class="k-table-focus-clip">
-        <div :style="focusOutlineStyle" class="k-table-focus-outline" />
-      </div>
-    </div>
-
-    <!-- Footer -->
-    <footer v-if="!disabled">
-      <k-button
-        :disabled="columns.length === 0 || !canAddRow"
-        :text="$t('field.table.row')"
-        icon="add"
-        size="xs"
-        variant="filled"
-        @click="add('row')"
-      />
-    </footer>
-
-    <span class="sr-only" role="status" aria-atomic="true">{{ moveAnnouncement }}</span>
+        <span class="sr-only" role="status" aria-atomic="true">{{ moveAnnouncement }}</span>
+      </k-validator>
+    </k-validator>
   </k-field>
 </template>
 
@@ -241,12 +252,6 @@ export default {
     },
     canAddRow() {
       return this.maxRows == null || this.rows.length < this.maxRows;
-    },
-    canRemoveRow() {
-      return this.rows.length > (this.minRows ?? 0);
-    },
-    canRemoveAllRows() {
-      return this.rows.length === 0 || (this.minRows ?? 0) === 0 || this.maxColumns === 0;
     },
     canImport() {
       return this.import;
@@ -376,8 +381,6 @@ export default {
         },
         "-",
         {
-          disabled: this.columns.length <= (this.minColumns ?? 0)
-            || (this.columns.length === 1 && this.rows.length > 0 && !this.canRemoveAllRows),
           icon: "trash",
           text: this.$t("delete"),
           click: "remove",
@@ -429,7 +432,6 @@ export default {
         },
         "-",
         {
-          disabled: !this.canRemoveRow,
           icon: "trash",
           text: this.$t("delete"),
           click: "remove",
@@ -438,7 +440,6 @@ export default {
     },
     tableOptions() {
       const options = [];
-      const hasMinimums = this.minColumns != null || this.minRows != null;
 
       if (this.import) {
         options.push({
@@ -463,7 +464,7 @@ export default {
 
       options.push({
         click: () => this.remove("all"),
-        disabled: (this.required && hasMinimums) || (this.columns.length === 0 && this.table.length === 0),
+        disabled: this.columns.length === 0 && this.table.length === 0,
         icon: "trash",
         text: this.$t("delete.all"),
       });

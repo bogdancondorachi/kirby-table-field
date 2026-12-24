@@ -111,6 +111,16 @@ export default async function setup() {
         true,
       ],
       [
+        "empty-headerless-required",
+        [
+          "headers: false",
+          "required: true",
+          "minColumns: 2",
+          "minRows: 2",
+        ],
+        true,
+      ],
+      [
         "empty-zero-minimum",
         ["minColumns: 0", "minRows: 2"],
         true,
@@ -119,6 +129,10 @@ export default async function setup() {
         "empty-disabled-minimums",
         ["disabled: true", "minColumns: 2", "minRows: 2"],
         true,
+      ],
+      [
+        "disabled-invalid-limits",
+        ["disabled: true", "minColumns: 3", "maxRows: 1"],
       ],
       [
         "row-limits",

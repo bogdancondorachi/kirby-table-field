@@ -63,7 +63,7 @@ test("starts empty and saves a table built one column at a time", async ({ page 
   await expect(field.locator(".k-empty")).toContainText("No columns yet");
   await expect(field.locator(".k-empty")).toHaveAttribute("data-theme", "empty");
   await expect(field.locator(".k-table .k-empty")).toHaveCount(0);
-  await expect(addRow).toBeDisabled();
+  await expect(addRow).toHaveCount(0);
 
   await addColumn.click();
   await expect(columns).toHaveCount(1);
@@ -84,7 +84,7 @@ test("starts empty and saves a table built one column at a time", async ({ page 
   const dialog = page.locator("form.k-dialog").filter({ hasText: "Do you really want to delete all entries?" });
   await dialog.getByRole("button", { name: "Delete", exact: true }).click();
   await expect(field.locator(".k-empty")).toContainText("No columns yet");
-  await expect(addRow).toBeDisabled();
+  await expect(addRow).toHaveCount(0);
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
   await page.reload();
@@ -136,23 +136,15 @@ for (const fixture of ["both-minimums", "headerless-both-minimums"]) {
 }
 
 for (const fixture of [
+  "required-no-limits",
+  "required-max-columns",
+  "required-zero-max-rows",
   "required-both-minimums",
   "required-min-columns",
   "required-min-rows",
   "required-zero-min-columns",
 ]) {
-  test(`delete all is disabled for a required table with minimums: ${fixture}`, async ({ page }) => {
-    await page.goto(`/panel/pages/${fixture}`);
-
-    const field = page.locator(".k-table-field");
-    await field.locator(".k-button-group").getByRole("button", { name: "Options", exact: true }).click();
-    await expect(page.locator("dialog.k-dropdown-content[open]").getByRole("button", { name: "Delete all", exact: true })).toBeDisabled();
-    await expect(field.locator("thead .k-table-header")).toHaveCount(2);
-  });
-}
-
-for (const fixture of ["required-no-limits", "required-max-columns", "required-zero-max-rows"]) {
-  test(`delete all can clear a required table without minimums: ${fixture}`, async ({ page }) => {
+  test(`delete all can clear a required table: ${fixture}`, async ({ page }) => {
     await page.goto(`/panel/pages/${fixture}`);
 
     const field = page.locator(".k-table-field");
@@ -160,6 +152,7 @@ for (const fixture of ["required-no-limits", "required-max-columns", "required-z
     await page.locator("dialog.k-dropdown-content[open]").getByRole("button", { name: "Delete all", exact: true }).click();
     await page.locator("form.k-dialog").filter({ hasText: "Do you really want to delete all entries?" }).getByRole("button", { name: "Delete", exact: true }).click();
     await expect(field.locator(".k-empty")).toContainText("No columns yet");
+    await expect(field.locator(".k-label-invalid")).toBeVisible();
     await page.getByRole("button", { name: "Save", exact: true }).click();
     const error = page.getByRole("dialog").filter({ hasText: "Please, fix the following issues:" });
     await expect(error).toContainText("Please enter something");
@@ -173,8 +166,12 @@ test("blocks saving an incomplete table until it meets both minimums", async ({ 
   const addColumn = field.getByRole("button", { name: "Column", exact: true });
   const addRow = field.getByRole("button", { name: "Row", exact: true });
   const save = page.getByRole("button", { name: "Save", exact: true });
+  const invalid = field.locator(".k-label-invalid");
+  await expect(invalid).toBeHidden();
   await addColumn.click();
   await field.locator("thead input").fill("Name");
+  await expect(invalid).toBeVisible();
+  await expect(invalid).toHaveAttribute("title", "The field is invalid");
   await save.click();
 
   const error = page.getByRole("dialog").filter({ hasText: "Please, fix the following issues:" });
@@ -187,6 +184,7 @@ test("blocks saving an incomplete table until it meets both minimums", async ({ 
   await addRow.click();
   await addRow.click();
   await addRow.click();
+  await expect(invalid).toBeHidden();
   await save.click();
   await expect(save).toBeDisabled();
   await page.reload();
@@ -227,6 +225,46 @@ test("initializes configured minimums without headers", async ({ page }) => {
   await expect(rows.first().locator("[contenteditable=true]").first()).toHaveText("First");
 });
 
+test("validates and deletes headerless required tables as rows are added and removed", async ({ page }) => {
+  await page.goto("/panel/pages/empty-headerless-required");
+
+  const field = page.locator(".k-table-field");
+  const invalid = field.locator(".k-label-invalid");
+  const columns = field.locator("thead .k-table-header");
+  const rows = field.locator("tbody tr:has(.k-table-cell)");
+  const menu = page.locator("dialog.k-dropdown-content[open]");
+  await expect(invalid).toBeVisible();
+  await field.getByRole("button", { name: "Column", exact: true }).click();
+  await expect(invalid).toBeVisible();
+  await field.getByRole("button", { name: "Row", exact: true }).click();
+  await expect(invalid).toBeVisible();
+  await field.getByRole("button", { name: "Column", exact: true }).click();
+  await field.getByRole("button", { name: "Row", exact: true }).click();
+  await expect(invalid).toBeHidden();
+
+  for (let count = 2; count > 0; count--) {
+    await rows.first().getByRole("button", { name: "Options", exact: true }).click();
+    await menu.getByRole("button", { name: "Delete", exact: true }).click();
+    await page.locator("form.k-dialog").filter({ hasText: "Do you really want to delete this row?" }).getByRole("button", { name: "Delete", exact: true }).click();
+    await expect(rows).toHaveCount(count - 1);
+    await expect(invalid).toBeVisible();
+  }
+
+  await expect(columns).toHaveCount(2);
+  await columns.first().getByRole("button", { name: "Options", exact: true }).click();
+  await menu.getByRole("button", { name: "Delete", exact: true }).click();
+  await page.locator("form.k-dialog").filter({ hasText: "Do you really want to delete this column?" }).getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(columns).toHaveCount(1);
+  await expect(invalid).toBeVisible();
+});
+
+test("does not mark an uneditable table invalid for its limits", async ({ page }) => {
+  await page.goto("/panel/pages/disabled-invalid-limits");
+  const field = page.locator(".k-table-field");
+  await expect(field.locator("thead .k-table-header")).toHaveCount(2);
+  await expect(field.locator(".k-label-invalid")).toBeHidden();
+});
+
 for (const fixture of [
   "empty",
   "empty-zero-minimum",
@@ -250,7 +288,7 @@ test("retains headerless columns only after a row is added", async ({ page }) =>
   const addColumn = field.getByRole("button", { name: "Column", exact: true });
   const addRow = field.getByRole("button", { name: "Row", exact: true });
   await expect(field.locator(".k-empty")).toContainText("No columns yet");
-  await expect(addRow).toBeDisabled();
+  await expect(addRow).toHaveCount(0);
   await addColumn.click();
   await expect(columns).toHaveCount(1);
   await page.reload();
@@ -280,7 +318,7 @@ test("allows removing the final column without a configured minimum", async ({ p
   const dialog = page.locator("form.k-dialog").filter({ hasText: "Do you really want to delete this column?" });
   await dialog.getByRole("button", { name: "Delete", exact: true }).click();
   await expect(field.locator(".k-empty")).toContainText("No columns yet");
-  await expect(field.getByRole("button", { name: "Row", exact: true })).toBeDisabled();
+  await expect(field.getByRole("button", { name: "Row", exact: true })).toHaveCount(0);
 
   await field.getByRole("button", { name: "Column", exact: true }).click();
   await expect(field.locator("thead .k-table-header")).toHaveCount(1);
@@ -297,7 +335,7 @@ test("preserves a table below its column minimum on reload", async ({ page }) =>
   await expect(columns.first().locator("input")).toHaveValue("Name");
   await columns.first().getByRole("button", { name: "Options", exact: true }).click();
   const menu = page.locator("dialog.k-dropdown-content[open]");
-  await expect(menu.getByRole("button", { name: "Delete", exact: true })).toBeDisabled();
+  await expect(menu.getByRole("button", { name: "Delete", exact: true })).toBeEnabled();
   await page.keyboard.press("Escape");
   await field.locator(".k-button-group").getByRole("button", { name: "Options", exact: true }).click();
   await expect(menu.getByRole("button", { name: "Delete all", exact: true })).toBeEnabled();
@@ -345,7 +383,7 @@ test("enforces configured row limits across row and table actions", async ({ pag
   const addRow = field.getByRole("button", { name: "Row", exact: true });
   const menu = page.locator("dialog.k-dropdown-content[open]");
   await expect(rows).toHaveCount(2);
-  await expect(addRow).toBeDisabled();
+  await expect(addRow).toHaveCount(0);
   await rows.first().getByRole("button", { name: "Options", exact: true }).click();
   await expect(menu.getByRole("button", { name: "Insert before", exact: true })).toBeDisabled();
   await expect(menu.getByRole("button", { name: "Insert after", exact: true })).toBeDisabled();
@@ -356,8 +394,10 @@ test("enforces configured row limits across row and table actions", async ({ pag
   await expect(rows).toHaveCount(1);
   await expect(addRow).toBeEnabled();
   await rows.first().getByRole("button", { name: "Options", exact: true }).click();
-  await expect(menu.getByRole("button", { name: "Delete", exact: true })).toBeDisabled();
-  await page.keyboard.press("Escape");
+  await menu.getByRole("button", { name: "Delete", exact: true }).click();
+  await page.locator("form.k-dialog").filter({ hasText: "Do you really want to delete this row?" }).getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(rows).toHaveCount(0);
+  await expect(field.locator(".k-label-invalid")).toBeVisible();
   await field.locator(".k-button-group").getByRole("button", { name: "Options", exact: true }).click();
   await expect(menu.getByRole("button", { name: "Delete all", exact: true })).toBeEnabled();
   await page.keyboard.press("Escape");
@@ -368,7 +408,10 @@ test("enforces configured row limits across row and table actions", async ({ pag
   await page.locator("form.k-dialog").filter({ hasText: "Do you really want to delete this column?" }).getByRole("button", { name: "Delete", exact: true }).click();
   await expect(headers).toHaveCount(1);
   await headers.first().getByRole("button", { name: "Options", exact: true }).click();
-  await expect(menu.getByRole("button", { name: "Delete", exact: true })).toBeDisabled();
+  await menu.getByRole("button", { name: "Delete", exact: true }).click();
+  await page.locator("form.k-dialog").filter({ hasText: "Do you really want to delete this column?" }).getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(field.locator(".k-empty")).toContainText("No columns yet");
+  await expect(field.locator(".k-label-invalid")).toBeHidden();
 });
 
 test("rejects CSV rows when no columns can be imported", async ({ page }) => {
@@ -390,13 +433,13 @@ test("preserves existing rows above the maximum until they are removed", async (
   const field = page.locator(".k-table-field");
   const rows = field.locator("tbody tr:has(.k-table-cell)");
   await expect(rows).toHaveCount(2);
-  await expect(field.getByRole("button", { name: "Row", exact: true })).toBeDisabled();
+  await expect(field.getByRole("button", { name: "Row", exact: true })).toHaveCount(0);
   await expect(rows.first().locator("[contenteditable=true]").first()).toHaveText("First");
   await rows.last().getByRole("button", { name: "Options", exact: true }).click();
   await page.locator("dialog.k-dropdown-content[open]").getByRole("button", { name: "Delete", exact: true }).click();
   await page.locator("form.k-dialog").filter({ hasText: "Do you really want to delete this row?" }).getByRole("button", { name: "Delete", exact: true }).click();
   await expect(rows).toHaveCount(1);
-  await expect(field.getByRole("button", { name: "Row", exact: true })).toBeDisabled();
+  await expect(field.getByRole("button", { name: "Row", exact: true })).toHaveCount(0);
 });
 
 test("blocks saving an oversized table until both maximums are met", async ({ page }) => {
@@ -406,6 +449,8 @@ test("blocks saving an oversized table until both maximums are met", async ({ pa
   const columns = field.locator("thead .k-table-header");
   const rows = field.locator("tbody tr:has(.k-table-cell)");
   const save = page.getByRole("button", { name: "Save", exact: true });
+  const invalid = field.locator(".k-label-invalid");
+  await expect(invalid).toBeVisible();
   await columns.first().locator("input").fill("Updated");
   await save.click();
 
@@ -421,6 +466,7 @@ test("blocks saving an oversized table until both maximums are met", async ({ pa
   await rows.last().getByRole("button", { name: "Options", exact: true }).click();
   await page.locator("dialog.k-dropdown-content[open]").getByRole("button", { name: "Delete", exact: true }).click();
   await page.locator("form.k-dialog").filter({ hasText: "Do you really want to delete this row?" }).getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(invalid).toBeHidden();
   await save.click();
   await expect(save).toBeDisabled();
   await page.reload();
@@ -450,7 +496,7 @@ test("respects a maximum of zero rows without headers", async ({ page }) => {
   const field = page.locator(".k-table-field");
   await field.getByRole("button", { name: "Column", exact: true }).click();
   await expect(field.locator("thead .k-table-header")).toHaveCount(1);
-  await expect(field.getByRole("button", { name: "Row", exact: true })).toBeDisabled();
+  await expect(field.getByRole("button", { name: "Row", exact: true })).toHaveCount(0);
 });
 
 test("adjusts imported rows to configured limits", async ({ page }) => {

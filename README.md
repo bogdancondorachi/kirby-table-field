@@ -65,7 +65,7 @@ fields:
 | maxColumns | `int`           | `-`     | Set the maximum allowed columns in the table                          |
 | maxRows    | `int`           | `-`     | Set the maximum allowed rows in the table                             |
 | minColumns | `int`           | `-`     | Set the minimum allowed columns in the table                          |
-| minRows    | `int`           | `-`     | Set the minimum allowed columns in the table                          |
+| minRows    | `int`           | `-`     | Set the minimum allowed rows in the table                             |
 | sortable   | `bool`          | `true`  | Toggles row and column reordering via drag and drop and options menus |
 | translate  | `bool`          | `true`  | If `false`, the field will be disabled in non-default languages and cannot be translated. This is only relevant in multi-language setups.                                                                          |
 
